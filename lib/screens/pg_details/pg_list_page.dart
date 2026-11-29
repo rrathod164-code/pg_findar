@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../resources/theme.dart';
+import '../../services/database_service.dart';
 import '../user/user_home_screen.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
@@ -266,9 +267,9 @@ class _PGListPageState extends State<PGListPage> {
                               color: const Color(0xFFFFF0F5),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Row(
+                            child: const Row(
                               mainAxisSize: MainAxisSize.min,
-                              children: const [
+                              children: [
                                 Icon(
                                   Icons.ac_unit,
                                   size: 9,
@@ -294,14 +295,7 @@ class _PGListPageState extends State<PGListPage> {
                       width: double.infinity,
                       height: 24,
                       child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => PgDetailScreen(pg: pg),
-                            ),
-                          );
-                        },
+                        onPressed: () => PgDetailScreen.open(context, pg: pg),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
@@ -382,6 +376,7 @@ class _PGListPageState extends State<PGListPage> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      extendBody: true,
       body: DashboardBackground(
         child: SafeArea(
           child: Column(
@@ -584,16 +579,23 @@ class _PGListPageState extends State<PGListPage> {
               ],
 
               Expanded(
-                child: Builder(
-                  builder: (context) {
-                    final pgs = HomeScreen.samplePGs;
-                    var list = pgs
-                        .where(
-                          (pg) =>
-                              pg.city.toLowerCase() ==
-                              _currentCity.toLowerCase(),
-                        )
-                        .toList();
+                child: StreamBuilder<List<PGAccommodation>>(
+                  stream: DatabaseService.instance.streamApprovedProperties(),
+                  initialData: HomeScreen.samplePGs,
+                  builder: (context, snapshot) {
+                    final pgs = (snapshot.data != null &&
+                            snapshot.data!.isNotEmpty)
+                        ? snapshot.data!
+                        : HomeScreen.samplePGs;
+                    var list = _currentCity == 'All Cities'
+                        ? List<PGAccommodation>.from(pgs)
+                        : pgs
+                            .where(
+                              (pg) =>
+                                  pg.city.toLowerCase() ==
+                                  _currentCity.toLowerCase(),
+                            )
+                            .toList();
 
                     if (_selectedCategory.isNotEmpty) {
                       list = list
@@ -868,7 +870,12 @@ class _PGListPageState extends State<PGListPage> {
                     }
 
                     return GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 16),
+                      padding: EdgeInsets.fromLTRB(
+                        14,
+                        4,
+                        14,
+                        widget.showBottomNav ? 95 : 16,
+                      ),
                       physics: const BouncingScrollPhysics(),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(

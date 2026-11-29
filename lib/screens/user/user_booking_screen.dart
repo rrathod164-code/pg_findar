@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import '../../services/database_service.dart';
 import 'user_home_screen.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
@@ -20,6 +22,11 @@ class PGBooking {
   final String userPhone;
   final String roomNumber;
   final String floor;
+  final String userId;
+  final String ownerId;
+  final String duration;
+  final int members;
+  final String paymentMode;
 
   PGBooking({
     required this.id,
@@ -34,7 +41,76 @@ class PGBooking {
     this.userPhone = '+91 98765 43210',
     this.roomNumber = 'Room 102',
     this.floor = '1st Floor',
+    this.userId = '',
+    this.ownerId = 'organizer13',
+    this.duration = '6 Months',
+    this.members = 1,
+    this.paymentMode = 'Cash on Delivery',
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'pgId': pg.id,
+      'pg': pg.toMap(),
+      'checkInDate': Timestamp.fromDate(checkInDate),
+      'checkOutDate':
+          checkOutDate != null ? Timestamp.fromDate(checkOutDate!) : null,
+      'status': status,
+      'roomType': roomType,
+      'totalPaid': totalPaid,
+      'customDateRange': customDateRange,
+      'userName': userName,
+      'userPhone': userPhone,
+      'roomNumber': roomNumber,
+      'floor': floor,
+      'userId': userId,
+      'ownerId': ownerId.isEmpty ? pg.ownerId : ownerId,
+      'duration': duration,
+      'members': members,
+      'paymentMode': paymentMode,
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+  }
+
+  factory PGBooking.fromMap(Map<String, dynamic> map, String docId) {
+    DateTime parseDate(dynamic val, DateTime fallback) {
+      if (val is Timestamp) return val.toDate();
+      if (val is String) return DateTime.tryParse(val) ?? fallback;
+      return fallback;
+    }
+
+    final rawPg = map['pg'] as Map<String, dynamic>?;
+    final pgId = (map['pgId'] as String?) ?? (rawPg?['id'] as String?) ?? '1';
+    final pgObj = rawPg != null
+        ? PGAccommodation.fromMap(rawPg, pgId)
+        : HomeScreen.samplePGs.firstWhere(
+            (p) => p.id == pgId,
+            orElse: () => HomeScreen.samplePGs.first,
+          );
+
+    return PGBooking(
+      id: docId,
+      pg: pgObj,
+      checkInDate: parseDate(map['checkInDate'], DateTime.now()),
+      checkOutDate: map['checkOutDate'] != null
+          ? parseDate(map['checkOutDate'], DateTime.now())
+          : null,
+      status: (map['status'] as String?) ?? 'pending',
+      roomType: (map['roomType'] as String?) ?? 'Double Sharing',
+      totalPaid: (map['totalPaid'] as num?)?.toDouble() ?? 0,
+      customDateRange: map['customDateRange'] as String?,
+      userName: (map['userName'] as String?) ?? 'Guest Tenant',
+      userPhone: (map['userPhone'] as String?) ?? '+91 98765 43210',
+      roomNumber: (map['roomNumber'] as String?) ?? 'Room 102',
+      floor: (map['floor'] as String?) ?? '1st Floor',
+      userId: (map['userId'] as String?) ?? '',
+      ownerId: (map['ownerId'] as String?) ?? pgObj.ownerId,
+      duration: (map['duration'] as String?) ?? '6 Months',
+      members: (map['members'] as num?)?.toInt() ?? 1,
+      paymentMode: (map['paymentMode'] as String?) ?? 'Cash on Delivery',
+    );
+  }
 
   String get dateRangeFormatted {
     if (customDateRange != null && customDateRange!.isNotEmpty) {
@@ -65,7 +141,7 @@ class PGBooking {
   }
 }
 
-class BookingScreen extends StatelessWidget {
+class BookingScreen extends StatefulWidget {
   const BookingScreen({super.key});
 
   static List<PGBooking> get sampleBookings => staticBookings;
@@ -162,6 +238,66 @@ class BookingScreen extends StatelessWidget {
       customDateRange: '5 Mar 2025 - 5 May 2025',
     ),
   ];
+
+  @override
+  State<BookingScreen> createState() => _BookingScreenState();
+}
+
+class _BookingScreenState extends State<BookingScreen> {
+  String _selectedFilter = 'All';
+  final List<String> _filters = const [
+    'All',
+    'Active',
+    'Pending',
+    'Completed',
+    'Cancelled',
+  ];
+
+  Widget _buildFilterChip(String label) {
+    final isSelected = _selectedFilter == label;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedFilter = label;
+        });
+      },
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
+            width: 1.2,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF4B5563),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildAmenitiesChips(PGAccommodation pg) {
     final List<String> tags = [];
@@ -440,7 +576,11 @@ class BookingScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6)),
+          const Divider(
+            height: 1,
+            thickness: 1,
+            color: Color.fromARGB(255, 134, 142, 158),
+          ),
           const SizedBox(height: 10),
 
           if (isCancelled)
@@ -448,14 +588,7 @@ class BookingScreen extends StatelessWidget {
               width: double.infinity,
               height: 36,
               child: OutlinedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => PgDetailScreen(pg: pg),
-                    ),
-                  );
-                },
+                onPressed: () => PgDetailScreen.open(context, pg: pg),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary, width: 1.2),
@@ -477,14 +610,7 @@ class BookingScreen extends StatelessWidget {
                   child: SizedBox(
                     height: 36,
                     child: OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => PgDetailScreen(pg: pg),
-                          ),
-                        );
-                      },
+                      onPressed: () => PgDetailScreen.open(context, pg: pg),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(
@@ -546,14 +672,7 @@ class BookingScreen extends StatelessWidget {
                   child: SizedBox(
                     height: 36,
                     child: OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => PgDetailScreen(pg: pg),
-                          ),
-                        );
-                      },
+                      onPressed: () => PgDetailScreen.open(context, pg: pg),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(
@@ -581,14 +700,7 @@ class BookingScreen extends StatelessWidget {
                   child: SizedBox(
                     height: 36,
                     child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => BookVisitScreen(pg: pg),
-                          ),
-                        );
-                      },
+                      onPressed: () => BookVisitScreen.open(context, pg: pg),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
@@ -712,13 +824,12 @@ class BookingScreen extends StatelessWidget {
                         fontWeight: FontWeight.w400,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Your Past Bookings',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF091A2A),
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: Row(
+                        children: _filters.map(_buildFilterChip).toList(),
                       ),
                     ),
                   ],
@@ -726,11 +837,86 @@ class BookingScreen extends StatelessWidget {
               ),
 
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: staticBookings.length,
-                  itemBuilder: (context, index) {
-                    return _buildBookingCard(context, staticBookings[index]);
+                child: StreamBuilder<List<PGBooking>>(
+                  stream: DatabaseService.instance.streamUserBookings(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      );
+                    }
+
+                    final allBookings = snapshot.data ?? [];
+                    final filtered = allBookings.where((b) {
+                      if (_selectedFilter == 'All') return true;
+                      final st = b.status.toLowerCase();
+                      if (_selectedFilter == 'Active') {
+                        return st == 'confirmed' ||
+                            st == 'active' ||
+                            st == 'approved';
+                      }
+                      if (_selectedFilter == 'Pending') return st == 'pending';
+                      if (_selectedFilter == 'Completed') {
+                        return st == 'completed';
+                      }
+                      if (_selectedFilter == 'Cancelled') {
+                        return st == 'cancelled';
+                      }
+                      return true;
+                    }).toList();
+
+                    if (filtered.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(22),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.calendar_today_rounded,
+                                size: 48,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No $_selectedFilter Bookings',
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF091A2A),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'You have no bookings under this status.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF758595),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 95),
+                      physics: const BouncingScrollPhysics(),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        return _buildBookingCard(context, filtered[index]);
+                      },
+                    );
                   },
                 ),
               ),

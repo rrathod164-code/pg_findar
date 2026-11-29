@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../resources/theme.dart';
+import '../../services/auth_service.dart';
+import '../../services/database_service.dart';
+import '../user/user_booking_screen.dart';
 import '../user/user_home_screen.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
@@ -28,6 +31,26 @@ class PaymentScreen extends StatefulWidget {
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
+  bool _isSubmitting = false;
+
+  String _formatDateString(DateTime date) {
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final String pgName = widget.pg?.name ?? 'Green Valley PG';
@@ -393,31 +416,74 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () {
-                      final room =
-                          widget.selectedRoom ??
-                          const PGRoom(
-                            id: 'r102',
-                            roomNumber: 'Room 102',
-                            floor: '1st Floor',
-                            sharingType: 'Double Sharing',
-                            totalBeds: 2,
-                            price: 6500,
-                          );
+                    onPressed: _isSubmitting
+                        ? null
+                        : () async {
+                            setState(() => _isSubmitting = true);
+                            final room = widget.selectedRoom ??
+                                const PGRoom(
+                                  id: 'r102',
+                                  roomNumber: 'Room 102',
+                                  floor: '1st Floor',
+                                  sharingType: 'Double Sharing',
+                                  totalBeds: 2,
+                                  price: 6500,
+                                );
 
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PaymentSuccessScreen(
-                            pg: widget.pg,
-                            totalAmount: widget.totalAmount,
-                            duration: widget.duration,
-                            members: widget.members,
-                            selectedRoom: room,
-                          ),
-                        ),
-                      );
-                    },
+                            final pgObj =
+                                widget.pg ?? HomeScreen.samplePGs.first;
+                            final checkIn = widget.checkInDate ?? DateTime.now();
+                            final txnId =
+                                'TXN${DateTime.now().millisecondsSinceEpoch}';
+                            final currentUser =
+                                await AuthService.instance.getCurrentUserProfile();
+
+                            final newBooking = PGBooking(
+                              id: 'bk_${DateTime.now().millisecondsSinceEpoch}',
+                              pg: pgObj,
+                              checkInDate: checkIn,
+                              status: 'Pending',
+                              roomType: room.sharingType,
+                              totalPaid: widget.totalAmount.toDouble(),
+                              userName: currentUser?.name ?? 'User',
+                              userPhone: currentUser?.phone.isNotEmpty == true
+                                  ? currentUser!.phone
+                                  : '+91 98765 43210',
+                              roomNumber: room.roomNumber,
+                              floor: room.floor,
+                              userId: AuthService.instance.currentUid,
+                              ownerId: pgObj.ownerId,
+                              duration: widget.duration,
+                              members: widget.members,
+                              paymentMode: 'Cash on Delivery',
+                            );
+
+                            try {
+                              await DatabaseService.instance.createBooking(
+                                newBooking,
+                              );
+                            } catch (_) {
+                              // Proceed gracefully even if offline
+                            }
+
+                            if (!context.mounted) return;
+                            setState(() => _isSubmitting = false);
+
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => PaymentSuccessScreen(
+                                  pg: pgObj,
+                                  totalAmount: widget.totalAmount,
+                                  duration: widget.duration,
+                                  members: widget.members,
+                                  dateString: _formatDateString(checkIn),
+                                  transactionId: txnId,
+                                  selectedRoom: room,
+                                ),
+                              ),
+                            );
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryGreen,
                       foregroundColor: Colors.white,
@@ -426,25 +492,34 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check_circle_outline, size: 20),
-                        SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Confirm Booking',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
                             ),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_circle_outline, size: 20),
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Confirm Booking',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
 

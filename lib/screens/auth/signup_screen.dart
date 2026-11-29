@@ -1,7 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import 'package:pg_findar/services/auth_service.dart';
+import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/dashboard_background.dart';
+import '../../widgets/user_bottom_nav_bar.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -23,6 +26,7 @@ class _SignUpPageState extends State<SignUpPage> {
   bool _agreeToTerms = false;
   bool _isLoading = false;
   bool _showTermsError = false;
+  String _selectedRole = 'user'; // 'user' or 'owner'
 
   @override
   void dispose() {
@@ -33,7 +37,7 @@ class _SignUpPageState extends State<SignUpPage> {
     super.dispose();
   }
 
-  void _handleSignUp() {
+  Future<void> _handleSignUp() async {
     setState(() {
       _showTermsError = !_agreeToTerms;
     });
@@ -49,7 +53,16 @@ class _SignUpPageState extends State<SignUpPage> {
       _isLoading = true;
     });
 
-    Future.delayed(const Duration(seconds: 1), () {
+    try {
+      final appUser = await AuthService.instance.signUp(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        role: _selectedRole,
+      );
+
+      DatabaseService.instance.seedInitialDataIfEmpty();
+
       if (!mounted) return;
       setState(() {
         _isLoading = false;
@@ -63,7 +76,7 @@ class _SignUpPageState extends State<SignUpPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Account created successfully for ${_nameController.text}!',
+                  'Account created successfully for ${appUser.name}!',
                 ),
               ),
             ],
@@ -76,8 +89,31 @@ class _SignUpPageState extends State<SignUpPage> {
         ),
       );
 
-      Navigator.pop(context);
-    });
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (context) => appUser.isOwner
+              ? const OwnerDashboardPage()
+              : const BottomNavScreen(),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -119,7 +155,114 @@ class _SignUpPageState extends State<SignUpPage> {
                         ),
                       ),
 
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 20),
+
+                      const Text(
+                        'Register as',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () =>
+                                  setState(() => _selectedRole = 'user'),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _selectedRole == 'user'
+                                      ? AppColors.primary
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: _selectedRole == 'user'
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 18,
+                                      color: _selectedRole == 'user'
+                                          ? Colors.white
+                                          : AppColors.textDark,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Student / Tenant',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: _selectedRole == 'user'
+                                            ? Colors.white
+                                            : AppColors.textDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () =>
+                                  setState(() => _selectedRole = 'owner'),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _selectedRole == 'owner'
+                                      ? AppColors.primary
+                                      : Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: _selectedRole == 'owner'
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(
+                                      Icons.apartment_rounded,
+                                      size: 18,
+                                      color: _selectedRole == 'owner'
+                                          ? Colors.white
+                                          : AppColors.textDark,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'PG Owner',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: _selectedRole == 'owner'
+                                            ? Colors.white
+                                            : AppColors.textDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
 
                       const Text(
                         'Full Name',

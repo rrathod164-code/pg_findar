@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../resources/theme.dart';
 import '../screens/auth/login_screen.dart';
+import '../services/auth_service.dart';
 
 class LogoutDialog extends StatelessWidget {
   final VoidCallback? onLogout;
@@ -32,8 +33,8 @@ class LogoutDialog extends StatelessWidget {
             Container(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF3F4F6),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -103,7 +104,9 @@ class LogoutDialog extends StatelessWidget {
                   child: SizedBox(
                     height: 44,
                     child: ElevatedButton(
-                      onPressed: () {
+                      onPressed: () async {
+                        await AuthService.instance.signOut();
+                        if (!context.mounted) return;
                         Navigator.pop(context);
 
                         if (onLogout != null) {

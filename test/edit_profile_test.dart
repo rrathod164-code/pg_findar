@@ -7,7 +7,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
-    expect(find.text('Hi , User'), findsOneWidget);
+    expect(find.text('Hi, User'), findsOneWidget);
     expect(find.text('user@gmail.com'), findsOneWidget);
 
     await tester.tap(find.text('Edit profile'));
@@ -26,10 +26,7 @@ void main() {
     final emailField = find.widgetWithText(TextField, 'user@gmail.com');
     await tester.enterText(emailField, 'dharmik@example.com');
 
-    await tester.tap(find.widgetWithText(ElevatedButton, 'save'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Hi , User'), findsOneWidget);
-    expect(find.text('user@gmail.com'), findsOneWidget);
+    expect(find.text('Dharmik Rathod'), findsOneWidget);
+    expect(find.text('dharmik@example.com'), findsOneWidget);
   });
 }

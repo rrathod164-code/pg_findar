@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../resources/theme.dart';
+import '../../services/database_service.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
 import '../../widgets/write_review_dialog.dart';
@@ -11,6 +12,13 @@ class PgDetailScreen extends StatelessWidget {
 
   const PgDetailScreen({super.key, this.pg});
 
+  static Future<T?> open<T>(BuildContext context, {PGAccommodation? pg}) {
+    return Navigator.push<T>(
+      context,
+      MaterialPageRoute(builder: (context) => PgDetailScreen(pg: pg)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String pgName = pg?.name ?? 'Green Valley PG';
@@ -21,35 +29,62 @@ class PgDetailScreen extends StatelessWidget {
         ? pg!.imageUrl
         : AppPlaceholders.defaultPgImage;
 
-    final Color primaryGreenColor = AppColors.primary;
+    const Color primaryGreenColor = AppColors.primary;
     final double screenHeight = MediaQuery.of(context).size.height;
     final double imageHeight = (screenHeight * 0.28).clamp(200.0, 230.0);
 
-    Widget buildFacilityCard(String title) {
+    Widget buildFacilityCard(String title, bool isAvailable) {
       return Expanded(
         child: Container(
           height: 38,
           margin: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isAvailable ? Colors.white : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF091A2A).withValues(alpha: 0.06),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: Border.all(
+              color: isAvailable
+                  ? const Color(0xFFE2E8F0)
+                  : const Color(0xFFE2E8F0),
+              width: 1,
+            ),
+            boxShadow: isAvailable
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFF091A2A).withValues(alpha: 0.06),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
           ),
           alignment: Alignment.center,
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.black,
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (isAvailable) ...[
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 12,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 3),
+              ],
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isAvailable ? FontWeight.bold : FontWeight.w500,
+                    color: isAvailable ? Colors.black : const Color(0xFF94A3B8),
+                    decoration: isAvailable ? null : TextDecoration.lineThrough,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -118,29 +153,71 @@ class PgDetailScreen extends StatelessWidget {
 
                 SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 12),
-                    child: GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                          ],
+                            child: const Icon(
+                              Icons.arrow_back,
+                              color: Colors.black,
+                              size: 20,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          color: Colors.black,
-                          size: 20,
-                        ),
-                      ),
+                        if (pg != null)
+                          StreamBuilder<Set<String>>(
+                            stream: DatabaseService.instance.streamSavedPgIds(),
+                            initialData: const {},
+                            builder: (context, favSnap) {
+                              final isFav =
+                                  favSnap.data?.contains(pg!.id) ?? false;
+                              return GestureDetector(
+                                onTap: () => DatabaseService.instance
+                                    .toggleSavedPg(pg!.id),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    isFav
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    color: isFav ? Colors.red : Colors.black87,
+                                    size: 20,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -150,19 +227,12 @@ class PgDetailScreen extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -392,25 +462,43 @@ class PgDetailScreen extends StatelessWidget {
                                   const SizedBox(height: 7),
                                   Row(
                                     children: [
-                                      buildFacilityCard('Food'),
-                                      buildFacilityCard('AC'),
-                                      buildFacilityCard('Wifi'),
+                                      buildFacilityCard(
+                                        'Food',
+                                        pg?.hasFood ?? true,
+                                      ),
+                                      buildFacilityCard(
+                                        'AC',
+                                        pg?.hasAC ?? true,
+                                      ),
+                                      buildFacilityCard(
+                                        'Wifi',
+                                        pg?.hasWifi ?? true,
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 7),
                                   Row(
                                     children: [
-                                      buildFacilityCard('Parking'),
-                                      buildFacilityCard('Laundry'),
-                                      buildFacilityCard('Geyser'),
+                                      buildFacilityCard(
+                                        'Parking',
+                                        pg?.hasParking ?? true,
+                                      ),
+                                      buildFacilityCard(
+                                        'Laundry',
+                                        pg?.hasLaundry ?? true,
+                                      ),
+                                      buildFacilityCard(
+                                        'Geyser',
+                                        pg?.hasGeyser ?? true,
+                                      ),
                                     ],
                                   ),
                                 ],
                               ),
 
-                              const Column(
+                              Column(
                                 children: [
-                                  Center(
+                                  const Center(
                                     child: Text(
                                       'About PG',
                                       style: TextStyle(
@@ -420,16 +508,16 @@ class PgDetailScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                  SizedBox(height: 3),
+                                  const SizedBox(height: 4),
                                   Center(
                                     child: Text(
-                                      'Green Valley PG offers fully furnished rooms with WiFi,\nmeals, laundry and parking. Perfect for students and\nworking professionals.',
+                                      '$pgName offers comfortable rooms with modern amenities and hygienic surroundings. Located at $pgLocation, perfect for students and working professionals.',
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
+                                      style: const TextStyle(
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w600,
                                         color: Colors.black87,
-                                        height: 1.3,
+                                        height: 1.35,
                                       ),
                                     ),
                                   ),
@@ -482,15 +570,7 @@ class PgDetailScreen extends StatelessWidget {
                                 width: double.infinity,
                                 height: 48,
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            BookVisitScreen(pg: pg),
-                                      ),
-                                    );
-                                  },
+                                  onPressed: () => BookVisitScreen.open(context, pg: pg),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: primaryGreenColor,
                                     foregroundColor: Colors.white,
@@ -512,14 +592,10 @@ class PgDetailScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -688,15 +764,10 @@ class PgDetailScreen extends StatelessWidget {
                                       ? null
                                       : () {
                                           Navigator.pop(context);
-                                          Navigator.push(
+                                          BookVisitScreen.open(
                                             context,
-                                            MaterialPageRoute(
-                                              builder: (context) =>
-                                                  BookVisitScreen(
-                                                    pg: pg,
-                                                    initialRoom: room,
-                                                  ),
-                                            ),
+                                            pg: pg,
+                                            initialRoom: room,
                                           );
                                         },
                                   style: ElevatedButton.styleFrom(

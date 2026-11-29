@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import '../../services/database_service.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
 import '../../widgets/dashboard_background.dart';
 
@@ -13,6 +15,8 @@ class UserReview {
   final double rating;
   final String comment;
   final DateTime createdAt;
+  final String userId;
+  final String userName;
 
   UserReview({
     required this.id,
@@ -24,7 +28,48 @@ class UserReview {
     required this.rating,
     required this.comment,
     required this.createdAt,
+    this.userId = '',
+    this.userName = 'User',
   });
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'bookingId': bookingId,
+      'pgId': pgId,
+      'pgName': pgName,
+      'location': location,
+      'roomType': roomType,
+      'rating': rating,
+      'comment': comment,
+      'createdAt': Timestamp.fromDate(createdAt),
+      'userId': userId,
+      'userName': userName,
+    };
+  }
+
+  factory UserReview.fromMap(Map<String, dynamic> map, String docId) {
+    final rawDate = map['createdAt'];
+    DateTime parsedDate = DateTime.now();
+    if (rawDate is Timestamp) {
+      parsedDate = rawDate.toDate();
+    } else if (rawDate is String) {
+      parsedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
+    }
+    return UserReview(
+      id: docId,
+      bookingId: map['bookingId'] as String?,
+      pgId: (map['pgId'] as String?) ?? '1',
+      pgName: (map['pgName'] as String?) ?? 'PG Accommodation',
+      location: (map['location'] as String?) ?? '',
+      roomType: (map['roomType'] as String?) ?? 'Double Sharing',
+      rating: (map['rating'] as num?)?.toDouble() ?? 5.0,
+      comment: (map['comment'] as String?) ?? '',
+      createdAt: parsedDate,
+      userId: (map['userId'] as String?) ?? '',
+      userName: (map['userName'] as String?) ?? 'User',
+    );
+  }
 
   String get formattedDate {
     final months = [
@@ -160,7 +205,8 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.background,
+      extendBody: true,
       body: DashboardBackground(
         child: SafeArea(
           child: Column(
@@ -238,9 +284,18 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
               const SizedBox(height: 8),
 
               Expanded(
-                child: Builder(
-                  builder: (context) {
-                    final reviews = MyReviewsScreen.sampleReviews;
+                child: StreamBuilder<List<UserReview>>(
+                  stream: DatabaseService.instance.streamUserReviews(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      );
+                    }
+                    final reviews = snapshot.data ?? [];
                     if (reviews.isEmpty) {
                       return Center(
                         child: Column(
@@ -281,9 +336,11 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                     }
 
                     return ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        10,
+                        20,
+                        widget.showBottomNav ? 95 : 16,
                       ),
                       itemCount: reviews.length,
                       itemBuilder: (context, index) {

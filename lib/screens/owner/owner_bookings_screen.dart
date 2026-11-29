@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/owner_theme.dart';
 import 'package:pg_findar/screens/user/user_booking_screen.dart';
+import 'package:pg_findar/services/database_service.dart';
 
 class OwnerBookingsScreen extends StatefulWidget {
   const OwnerBookingsScreen({super.key});
@@ -53,9 +54,19 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
             ),
 
             Expanded(
-              child: Builder(
-                builder: (context) {
-                  final bookings = BookingScreen.sampleBookings;
+              child: StreamBuilder<List<PGBooking>>(
+                stream: DatabaseService.instance.streamOwnerBookings(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: OwnerColors.primary,
+                      ),
+                    );
+                  }
+
+                  final bookings = snapshot.data ?? [];
                   var filtered = bookings;
                   if (_selectedFilter == 'Pending') {
                     filtered = bookings
@@ -88,7 +99,7 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                   }
 
                   return ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
                     itemCount: filtered.length,
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: 12),
@@ -237,7 +248,13 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                                           ),
                                         ),
                                       ),
-                                      onPressed: () {
+                                      onPressed: () async {
+                                        await DatabaseService.instance
+                                            .updateBookingStatus(
+                                              booking.id,
+                                              'Cancelled',
+                                            );
+                                        if (!context.mounted) return;
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(
@@ -262,7 +279,13 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                                           ),
                                         ),
                                       ),
-                                      onPressed: () {
+                                      onPressed: () async {
+                                        await DatabaseService.instance
+                                            .updateBookingStatus(
+                                              booking.id,
+                                              'Confirmed',
+                                            );
+                                        if (!context.mounted) return;
                                         ScaffoldMessenger.of(
                                           context,
                                         ).showSnackBar(

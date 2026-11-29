@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../resources/theme.dart';
 import '../screens/user/user_home_screen.dart';
 import '../screens/user/user_my_reviews_screen.dart';
+import '../services/auth_service.dart';
+import '../services/database_service.dart';
 
 class WriteReviewDialog extends StatefulWidget {
   final PGAccommodation? pg;
@@ -105,7 +107,7 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
     return list;
   }
 
-  void _submitReview() {
+  Future<void> _submitReview() async {
     final text = _commentController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,6 +119,22 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
       return;
     }
 
+    final review = UserReview(
+      id: widget.existingReview?.id ??
+          'rev_${DateTime.now().millisecondsSinceEpoch}',
+      bookingId: widget.bookingId,
+      pgId: _selectedPgId,
+      pgName: _selectedPgName,
+      location: _selectedLocation,
+      rating: _rating,
+      comment: text,
+      createdAt: widget.existingReview?.createdAt ?? DateTime.now(),
+      userId: AuthService.instance.currentUid,
+      userName: AuthService.instance.currentUser?.displayName ?? 'User',
+    );
+
+    await DatabaseService.instance.submitReview(review);
+    if (!mounted) return;
     Navigator.of(context).pop();
 
     ScaffoldMessenger.of(context).showSnackBar(
