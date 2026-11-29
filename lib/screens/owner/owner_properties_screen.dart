@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/owner_theme.dart';
 import 'package:pg_findar/screens/user/user_home_screen.dart';
+import 'package:pg_findar/services/auth_service.dart';
+import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
 
 class OwnerPropertiesScreen extends StatefulWidget {
@@ -260,7 +262,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           if (nameController.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
@@ -272,6 +274,13 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
 
                           final pgPrice =
                               double.tryParse(priceController.text) ?? 6500;
+                          final currentUid = AuthService.instance.currentUid;
+                          final ownerId = currentUid.isNotEmpty
+                              ? currentUid
+                              : 'organizer13';
+                          final ownerName =
+                              AuthService.instance.currentUser?.displayName ??
+                                  'Renisha Patel';
 
                           final newPG = PGAccommodation(
                             id: DateTime.now().millisecondsSinceEpoch
@@ -297,7 +306,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             hasFridge: hasFridge,
                             hasGeyser: hasGeyser,
                             isPopular: true,
-                            organizerId: 'owner13',
+                            organizerId: ownerId,
+                            ownerName: ownerName,
+                            status: 'Active',
                             rooms: [
                               PGRoom(
                                 id: 'r101_${DateTime.now().millisecondsSinceEpoch}',
@@ -324,11 +335,13 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             ],
                           );
 
+                          await DatabaseService.instance.addProperty(newPG);
+                          if (!context.mounted) return;
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                '${newPG.name} has been added successfully!',
+                                '${newPG.name} has been added & saved!',
                               ),
                               backgroundColor: OwnerColors.primary,
                               behavior: SnackBarBehavior.floating,
@@ -386,7 +399,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () {
+              onPressed: () async {
+                await DatabaseService.instance.deleteProperty(pg.id);
+                if (!context.mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -438,7 +453,15 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () {
+              onPressed: () async {
+                final updatedRooms = pg.roomsList
+                    .where((r) => r.id != room.id)
+                    .toList();
+                await DatabaseService.instance.updatePropertyRooms(
+                  pg.id,
+                  updatedRooms,
+                );
+                if (!context.mounted) return;
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -773,7 +796,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           final roomNo = roomNumberController.text.trim();
                           if (roomNo.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -783,12 +806,45 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             );
                             return;
                           }
+
+                          final newRoom = PGRoom(
+                            id: roomToEdit?.id ??
+                                'r_${DateTime.now().millisecondsSinceEpoch}',
+                            roomNumber: roomNo,
+                            floor: selectedFloor,
+                            sharingType: selectedSharing,
+                            totalBeds:
+                                int.tryParse(bedsController.text.trim()) ?? 2,
+                            occupiedBeds: occupiedBeds,
+                            price:
+                                double.tryParse(priceController.text.trim()) ??
+                                    6500,
+                            amenities: selectedAmenities,
+                          );
+
+                          final updatedRooms = List<PGRoom>.from(pg.roomsList);
+                          if (isEditing) {
+                            final idx = updatedRooms.indexWhere(
+                              (r) => r.id == roomToEdit.id,
+                            );
+                            if (idx != -1) {
+                              updatedRooms[idx] = newRoom;
+                            }
+                          } else {
+                            updatedRooms.add(newRoom);
+                          }
+
+                          await DatabaseService.instance.updatePropertyRooms(
+                            pg.id,
+                            updatedRooms,
+                          );
+                          if (!context.mounted) return;
                           Navigator.pop(context);
 
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                '$roomNo uploaded successfully! Students can now see and select this room.',
+                                '$roomNo saved successfully!',
                               ),
                               backgroundColor: OwnerColors.primary,
                               behavior: SnackBarBehavior.floating,
@@ -824,10 +880,18 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
-        final pg = initialPg;
-        final rooms = pg.roomsList;
+        return StreamBuilder<List<PGAccommodation>>(
+          stream: DatabaseService.instance.streamOwnerProperties(),
+          initialData: [initialPg],
+          builder: (context, snapshot) {
+            final props = snapshot.data ?? [initialPg];
+            final pg = props.firstWhere(
+              (p) => p.id == initialPg.id,
+              orElse: () => initialPg,
+            );
+            final rooms = pg.roomsList;
 
-        return SafeArea(
+            return SafeArea(
           child: Container(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.85,
@@ -1106,6 +1170,8 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
             ),
           ),
         );
+          },
+        );
       },
     );
   }
@@ -1154,16 +1220,17 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: Builder(
-          builder: (context) {
-            final pgs = HomeScreen.samplePGs;
-            final myProperties = pgs
-                .where(
-                  (p) =>
-                      p.organizerId == 'organizer13' ||
-                      p.organizerId == 'owner13',
-                )
-                .toList();
+        child: StreamBuilder<List<PGAccommodation>>(
+          stream: DatabaseService.instance.streamOwnerProperties(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: OwnerColors.primary),
+              );
+            }
+
+            final myProperties = snapshot.data ?? [];
 
             if (myProperties.isEmpty) {
               return Center(

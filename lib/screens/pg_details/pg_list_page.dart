@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../resources/theme.dart';
+import '../../services/database_service.dart';
 import '../user/user_home_screen.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
@@ -578,16 +579,23 @@ class _PGListPageState extends State<PGListPage> {
               ],
 
               Expanded(
-                child: Builder(
-                  builder: (context) {
-                    final pgs = HomeScreen.samplePGs;
-                    var list = pgs
-                        .where(
-                          (pg) =>
-                              pg.city.toLowerCase() ==
-                              _currentCity.toLowerCase(),
-                        )
-                        .toList();
+                child: StreamBuilder<List<PGAccommodation>>(
+                  stream: DatabaseService.instance.streamApprovedProperties(),
+                  initialData: HomeScreen.samplePGs,
+                  builder: (context, snapshot) {
+                    final pgs = (snapshot.data != null &&
+                            snapshot.data!.isNotEmpty)
+                        ? snapshot.data!
+                        : HomeScreen.samplePGs;
+                    var list = _currentCity == 'All Cities'
+                        ? List<PGAccommodation>.from(pgs)
+                        : pgs
+                            .where(
+                              (pg) =>
+                                  pg.city.toLowerCase() ==
+                                  _currentCity.toLowerCase(),
+                            )
+                            .toList();
 
                     if (_selectedCategory.isNotEmpty) {
                       list = list

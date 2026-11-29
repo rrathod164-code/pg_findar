@@ -22,6 +22,9 @@ class FirebaseService {
     }
   }
 
+  /// Whether Firebase has been initialized
+  static bool get isInitialized => Firebase.apps.isNotEmpty;
+
   /// Default Firebase App instance
   static FirebaseApp get app => Firebase.app();
 

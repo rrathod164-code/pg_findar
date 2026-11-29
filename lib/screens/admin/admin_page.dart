@@ -31,6 +31,8 @@ class _AdminPageState extends State<AdminPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFE8FDF5),
+      extendBody: true,
       body: Stack(
         children: [
           // Base Mint Background Canvas matching screenshot color

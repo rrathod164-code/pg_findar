@@ -1,27 +1,69 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/models/app_user.dart';
+import 'package:pg_findar/screens/user/user_booking_screen.dart';
+import 'package:pg_findar/screens/user/user_home_screen.dart';
+import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
 
-/// Admin Home Dashboard Tab (Screenshot 5)
+/// Admin Home Dashboard Tab
 class AdminHomeTab extends StatelessWidget {
   const AdminHomeTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildTopAppBar(context),
-          const SizedBox(height: 24),
-          _buildWelcomeHeader(),
-          const SizedBox(height: 28),
-          _buildStatsGrid(),
-          const SizedBox(height: 28),
-          _buildTodaysBookingSection(),
-          const SizedBox(height: 20),
-        ],
-      ),
+    return StreamBuilder<List<AppUser>>(
+      stream: DatabaseService.instance.streamAllUsers(),
+      builder: (context, userSnap) {
+        final usersCount = userSnap.data?.length ?? 0;
+
+        return StreamBuilder<List<PGBooking>>(
+          stream: DatabaseService.instance.streamAllBookings(),
+          builder: (context, bookSnap) {
+            final bookings = bookSnap.data ?? [];
+            final bookingsCount = bookings.length;
+            final totalRevenue = bookings
+                .where((b) {
+                  final s = b.status.toLowerCase();
+                  return s == 'confirmed' || s == 'approved' || s == 'completed';
+                })
+                .fold<double>(0, (acc, b) => acc + b.totalPaid);
+
+            return StreamBuilder<List<PGAccommodation>>(
+              stream: DatabaseService.instance.streamAllProperties(),
+              builder: (context, pgSnap) {
+                final pgsCount = pgSnap.data?.length ?? 0;
+                final latestBooking =
+                    bookings.isNotEmpty ? bookings.first : null;
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20.0,
+                    vertical: 12.0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopAppBar(context),
+                      const SizedBox(height: 24),
+                      _buildWelcomeHeader(),
+                      const SizedBox(height: 28),
+                      _buildStatsGrid(
+                        usersCount: usersCount,
+                        bookingsCount: bookingsCount,
+                        pgsCount: pgsCount,
+                        revenue: totalRevenue.toInt(),
+                      ),
+                      const SizedBox(height: 28),
+                      _buildTodaysBookingSection(latestBooking),
+                      const SizedBox(height: 20),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -37,7 +79,14 @@ class AdminHomeTab extends StatelessWidget {
         Row(
           children: [
             IconButton(
-              onPressed: () {},
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('All admin notifications are up to date.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
               icon: const Icon(
                 Icons.notifications_none_rounded,
                 size: 28,
@@ -96,8 +145,13 @@ class AdminHomeTab extends StatelessWidget {
     );
   }
 
-  /// 2x2 Dashboard Stat Grid matching Screenshot 5
-  Widget _buildStatsGrid() {
+  /// 2x2 Dashboard Stat Grid
+  Widget _buildStatsGrid({
+    required int usersCount,
+    required int bookingsCount,
+    required int pgsCount,
+    required int revenue,
+  }) {
     return Column(
       children: [
         Row(
@@ -106,7 +160,7 @@ class AdminHomeTab extends StatelessWidget {
               child: _buildStatCard(
                 icon: Icons.person_outline_rounded,
                 title: 'Total Users',
-                count: '250',
+                count: '$usersCount',
               ),
             ),
             const SizedBox(width: 16),
@@ -114,7 +168,7 @@ class AdminHomeTab extends StatelessWidget {
               child: _buildStatCard(
                 icon: Icons.book_outlined,
                 title: 'Bookings',
-                count: '120',
+                count: '$bookingsCount',
               ),
             ),
           ],
@@ -126,7 +180,7 @@ class AdminHomeTab extends StatelessWidget {
               child: _buildStatCard(
                 icon: Icons.home_outlined,
                 title: 'PGs',
-                count: '45',
+                count: '$pgsCount',
               ),
             ),
             const SizedBox(width: 16),
@@ -134,7 +188,7 @@ class AdminHomeTab extends StatelessWidget {
               child: _buildStatCard(
                 icon: Icons.currency_rupee,
                 title: 'Revenue',
-                count: '3,90,000',
+                count: '$revenue',
               ),
             ),
           ],
@@ -185,8 +239,10 @@ class AdminHomeTab extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   count,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: Colors.black,
                   ),
@@ -199,13 +255,18 @@ class AdminHomeTab extends StatelessWidget {
     );
   }
 
-  /// Today's Booking Section
-  Widget _buildTodaysBookingSection() {
+  /// Today's / Latest Booking Section
+  Widget _buildTodaysBookingSection(PGBooking? latestBooking) {
+    final pgName = latestBooking?.pg.name ?? 'No Recent Bookings';
+    final pgLocation = latestBooking?.pg.location ?? 'Waiting for new bookings';
+    final pgImage =
+        latestBooking?.pg.imageUrl ?? 'assets/images/GreenVally.png';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'Todays booking',
+          'Latest booking',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -231,35 +292,50 @@ class AdminHomeTab extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: const AppImage(
-                  imageUrl: 'assets/images/GreenVally.png',
+                child: AppImage(
+                  imageUrl: pgImage,
                   width: 95,
                   height: 85,
                   fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Green Valley PG',
-                      style: TextStyle(
+                      pgName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.black,
                       ),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
-                      'Kalawad Road, Rajkot',
-                      style: TextStyle(
+                      pgLocation,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: Color(0xFF8EA0B0),
                       ),
                     ),
+                    if (latestBooking != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '${latestBooking.userName} • ${latestBooking.status}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF13B99D),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

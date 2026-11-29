@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/models/app_user.dart';
 import 'package:pg_findar/resources/theme.dart';
+import 'package:pg_findar/services/auth_service.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
 import '../../widgets/dashboard_background.dart';
 import 'user_edit_profile_screen.dart';
@@ -99,27 +101,44 @@ class ProfileScreen extends StatelessWidget {
 
                       const SizedBox(width: 18),
 
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Hi , User',
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black,
-                            ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            'user@gmail.com',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              color: Color(0xFF6B8780),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
+                      Expanded(
+                        child: StreamBuilder<AppUser?>(
+                          stream:
+                              AuthService.instance.streamCurrentUserProfile(),
+                          builder: (context, snapshot) {
+                            final name = snapshot.data?.name ??
+                                AuthService.instance.currentUser?.displayName ??
+                                'User';
+                            final email = snapshot.data?.email ??
+                                AuthService.instance.currentEmail;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Hi, $name',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  email.isNotEmpty ? email : 'user@gmail.com',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14.5,
+                                    color: Color(0xFF6B8780),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
