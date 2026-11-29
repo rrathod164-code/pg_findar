@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import 'package:pg_findar/services/auth_service.dart';
+import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/dashboard_background.dart';
 import '../admin/admin_page.dart';
 import 'forgot_password_screen.dart';
@@ -28,20 +30,28 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
-    final loginInput = _emailController.text.trim().toLowerCase();
+    final loginInput = _emailController.text.trim();
+    final password = _passwordController.text;
 
     setState(() {
       _isLoading = true;
     });
 
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (!mounted) return;
+    try {
+      final appUser = await AuthService.instance.signIn(
+        emailOrUsername: loginInput,
+        password: password,
+      );
 
+      // Ensure Firestore has seeded data if starting fresh
+      DatabaseService.instance.seedInitialDataIfEmpty();
+
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
       });
@@ -49,16 +59,10 @@ class _LoginPageState extends State<LoginPage> {
       Widget nextScreen;
       String roleName;
 
-      if (loginInput == 'admin' ||
-          loginInput == 'admin13' ||
-          loginInput == 'admin@pgfindar.com') {
+      if (appUser.isAdmin) {
         nextScreen = const AdminPage();
         roleName = 'Admin';
-      } else if (loginInput == 'owner' ||
-          loginInput == 'owner13' ||
-          loginInput == 'owner@pgfindar.com' ||
-          loginInput == 'organizer13' ||
-          loginInput == 'organizer@pgfindar.com') {
+      } else if (appUser.isOwner) {
         nextScreen = const OwnerDashboardPage();
         roleName = 'Owner';
       } else {
@@ -72,7 +76,9 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               const Icon(Icons.check_circle, color: Colors.white),
               const SizedBox(width: 8),
-              Text('Logged in successfully as $roleName'),
+              Expanded(
+                child: Text('Welcome ${appUser.name}! Logged in as $roleName'),
+              ),
             ],
           ),
           backgroundColor: AppColors.primary,
@@ -88,7 +94,23 @@ class _LoginPageState extends State<LoginPage> {
         MaterialPageRoute(builder: (context) => nextScreen),
         (route) => false,
       );
-    });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      final message = e.toString().replaceFirst('Exception: ', '');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      );
+    }
   }
 
   void _showFeatureNotImplemented(String featureName) {
@@ -111,28 +133,20 @@ class _LoginPageState extends State<LoginPage> {
       backgroundColor: AppColors.background,
       body: DashboardBackground(
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, viewportConstraints) {
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: viewportConstraints.maxHeight,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: screenWidth * 0.07,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Spacer(flex: 1),
-
-                            const Text(
-                              'Welcome Back',
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: screenWidth * 0.07,
+                vertical: 16,
+              ),
+              child: Form(
+                key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Welcome Back',
                               style: TextStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w800,
@@ -545,15 +559,11 @@ class _LoginPageState extends State<LoginPage> {
                               ),
                             ),
 
-                            const SizedBox(height: 16),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                    const SizedBox(height: 16),
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/screens/user/user_my_reviews_screen.dart';
+import 'package:pg_findar/services/auth_service.dart';
+import 'package:pg_findar/services/database_service.dart';
 import '../auth/login_screen.dart';
 
 /// Admin More Tab (Screenshot 2)
@@ -67,20 +70,40 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
       builder: (context) {
         return AlertDialog(
           title: const Text('Property Reviews'),
-          content: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.star, color: Colors.amber),
-                title: Text('Green Valley PG'),
-                subtitle: Text('4.8 ★ (120 reviews)'),
-              ),
-              ListTile(
-                leading: Icon(Icons.star, color: Colors.amber),
-                title: Text('Royal PG'),
-                subtitle: Text('4.6 ★ (95 reviews)'),
-              ),
-            ],
+          content: SizedBox(
+            width: double.maxFinite,
+            child: StreamBuilder<List<UserReview>>(
+              stream: DatabaseService.instance.streamAllReviews(),
+              builder: (context, snapshot) {
+                final reviews = snapshot.data ?? [];
+                if (reviews.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text('No reviews submitted yet.'),
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 280),
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: reviews.length,
+                    itemBuilder: (ctx, i) {
+                      final r = reviews[i];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.star, color: Colors.amber),
+                        title: Text(r.pgName),
+                        subtitle: Text(
+                          '${r.rating} ★ • ${r.comment}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
           ),
           actions: [
             TextButton(
@@ -183,7 +206,9 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
                     // Logout Button
                     Expanded(
                       child: GestureDetector(
-                        onTap: () {
+                        onTap: () async {
+                          await AuthService.instance.signOut();
+                          if (!context.mounted) return;
                           Navigator.of(context).pop();
                           Navigator.pushAndRemoveUntil(
                             context,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/widgets/dashboard_background.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
@@ -20,13 +21,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     super.dispose();
   }
 
-  void _handleSendResetLink() {
+  Future<void> _handleSendResetLink() async {
     if (_formKey.currentState?.validate() ?? false) {
       setState(() {
         _isLoading = true;
       });
 
-      Future.delayed(const Duration(seconds: 1), () {
+      try {
+        await AuthService.instance.sendPasswordReset(_emailController.text);
         if (!mounted) return;
         setState(() {
           _isLoading = false;
@@ -39,7 +41,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 const Icon(Icons.check_circle_rounded, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('Reset link sent to ${_emailController.text}'),
+                  child: Text(
+                    'Password reset link sent to ${_emailController.text.trim()}',
+                  ),
                 ),
               ],
             ),
@@ -50,7 +54,22 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             ),
           ),
         );
-      });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -68,6 +87,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               padding: EdgeInsets.symmetric(horizontal: screenWidth * 0.07),
               child: Form(
                 key: _formKey,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

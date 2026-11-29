@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../resources/theme.dart';
+import '../../services/database_service.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
 import '../../widgets/write_review_dialog.dart';
@@ -57,6 +58,7 @@ class PgDetailScreen extends StatelessWidget {
                 : null,
           ),
           alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -64,18 +66,22 @@ class PgDetailScreen extends StatelessWidget {
               if (isAvailable) ...[
                 const Icon(
                   Icons.check_circle_rounded,
-                  size: 13,
+                  size: 12,
                   color: AppColors.primary,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 3),
               ],
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: isAvailable ? FontWeight.bold : FontWeight.w500,
-                  color: isAvailable ? Colors.black : const Color(0xFF94A3B8),
-                  decoration: isAvailable ? null : TextDecoration.lineThrough,
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: isAvailable ? FontWeight.bold : FontWeight.w500,
+                    color: isAvailable ? Colors.black : const Color(0xFF94A3B8),
+                    decoration: isAvailable ? null : TextDecoration.lineThrough,
+                  ),
                 ),
               ),
             ],
@@ -147,29 +153,71 @@ class PgDetailScreen extends StatelessWidget {
 
                 SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 12),
-                    child: GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.15),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.15),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                          ],
+                            child: const Icon(
+                              Icons.arrow_back,
+                              color: Colors.black,
+                              size: 20,
+                            ),
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.arrow_back,
-                          color: Colors.black,
-                          size: 20,
-                        ),
-                      ),
+                        if (pg != null)
+                          StreamBuilder<Set<String>>(
+                            stream: DatabaseService.instance.streamSavedPgIds(),
+                            initialData: const {},
+                            builder: (context, favSnap) {
+                              final isFav =
+                                  favSnap.data?.contains(pg!.id) ?? false;
+                              return GestureDetector(
+                                onTap: () => DatabaseService.instance
+                                    .toggleSavedPg(pg!.id),
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.15,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    isFav
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    color: isFav ? Colors.red : Colors.black87,
+                                    size: 20,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                      ],
                     ),
                   ),
                 ),

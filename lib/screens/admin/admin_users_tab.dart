@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/models/app_user.dart';
+import 'package:pg_findar/services/database_service.dart';
 
-/// Admin Users Tab (Screenshot 4)
+/// Admin Users Tab
 class AdminUsersTab extends StatefulWidget {
   const AdminUsersTab({super.key});
 
@@ -11,22 +13,10 @@ class AdminUsersTab extends StatefulWidget {
 class _AdminUsersTabState extends State<AdminUsersTab> {
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, String>> _allUsers = [
-    {'name': 'Aarav Sharma', 'email': 'aarav@example.com', 'status': 'Active'},
-    {'name': 'Neha Verma', 'email': 'neha@example.com', 'status': 'Active'},
-    {'name': 'Priya Patel', 'email': 'priya@example.com', 'status': 'Active'},
-    {'name': 'Vikram Singh', 'email': 'vikram@example.com', 'status': 'Active'},
-    {'name': 'Rohan Gupta', 'email': 'rohan@example.com', 'status': 'Active'},
-    {'name': 'Ananya Reddy', 'email': 'ananya@example.com', 'status': 'Active'},
-  ];
-
-  List<Map<String, String>> _filteredUsers = [];
-
   @override
   void initState() {
     super.initState();
-    _filteredUsers = List.from(_allUsers);
-    _searchController.addListener(_onSearchChanged);
+    _searchController.addListener(() => setState(() {}));
   }
 
   @override
@@ -35,19 +25,10 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
     super.dispose();
   }
 
-  void _onSearchChanged() {
-    final query = _searchController.text.toLowerCase().trim();
-    setState(() {
-      _filteredUsers = _allUsers.where((user) {
-        final nameMatches = user['name']!.toLowerCase().contains(query);
-        final emailMatches = user['email']!.toLowerCase().contains(query);
-        return nameMatches || emailMatches;
-      }).toList();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    final query = _searchController.text.toLowerCase().trim();
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
       child: Column(
@@ -88,83 +69,163 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
 
           // Users List
           Expanded(
-            child: _filteredUsers.isEmpty
-                ? const Center(
+            child: StreamBuilder<List<AppUser>>(
+              stream: DatabaseService.instance.streamAllUsers(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF13B99D),
+                    ),
+                  );
+                }
+
+                final allUsers = snapshot.data ?? [];
+                final filteredUsers = allUsers.where((user) {
+                  if (query.isEmpty) return true;
+                  return user.name.toLowerCase().contains(query) ||
+                      user.email.toLowerCase().contains(query) ||
+                      user.role.toLowerCase().contains(query);
+                }).toList();
+
+                if (filteredUsers.isEmpty) {
+                  return const Center(
                     child: Text(
                       'No users found',
                       style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
-                  )
-                : ListView.builder(
-                    itemCount: _filteredUsers.length,
-                    itemBuilder: (context, index) {
-                      final user = _filteredUsers[index];
+                  );
+                }
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 16,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
+                return ListView.builder(
+                  itemCount: filteredUsers.length,
+                  itemBuilder: (context, index) {
+                    final user = filteredUsers[index];
+                    final isBlocked = user.isBlocked;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x06000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  user['name']!,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.black,
-                                  ),
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        user.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        user.role.toUpperCase(),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF475569),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  user['email']!,
+                                  user.email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14,
                                     color: Color(0xFF8FA1B2),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
                             ),
-                            Container(
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            onTap: user.isAdmin
+                                ? null
+                                : () async {
+                                    final nextStatus =
+                                        isBlocked ? 'Active' : 'Blocked';
+                                    await DatabaseService.instance
+                                        .updateUserStatus(user.uid, nextStatus);
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          '${user.name} marked as $nextStatus',
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  },
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
+                                horizontal: 16,
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFC3F3D8),
+                                color: isBlocked
+                                    ? const Color(0xFFFCDADA)
+                                    : const Color(0xFFC3F3D8),
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Text(
-                                user['status']!,
-                                style: const TextStyle(
-                                  fontSize: 15,
+                                user.status,
+                                style: TextStyle(
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2E7D32),
+                                  color: isBlocked
+                                      ? const Color(0xFFD32F2F)
+                                      : const Color(0xFF2E7D32),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),

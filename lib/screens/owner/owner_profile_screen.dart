@@ -1,11 +1,65 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/models/app_user.dart';
 import 'package:pg_findar/resources/owner_theme.dart';
+import 'package:pg_findar/services/auth_service.dart';
 import '../../widgets/logout_dialog.dart';
 
 class OwnerProfileScreen extends StatelessWidget {
   final VoidCallback? onLogout;
 
   const OwnerProfileScreen({super.key, this.onLogout});
+
+  void _showEditFieldDialog({
+    required BuildContext context,
+    required String title,
+    required String label,
+    required String initialValue,
+    required Future<void> Function(String value) onSave,
+  }) {
+    final controller = TextEditingController(text: initialValue);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: label,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: OwnerColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final val = controller.text.trim();
+              if (val.isEmpty) return;
+              await onSave(val);
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('$title updated successfully!'),
+                    backgroundColor: OwnerColors.primary,
+                  ),
+                );
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,231 +68,253 @@ class OwnerProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(20, topPadding + 14, 20, 26),
-            decoration: const BoxDecoration(
-              color: headerMint,
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(36),
-                bottomRight: Radius.circular(36),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Owner Profile',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: OwnerColors.textHeading,
+      body: StreamBuilder<AppUser?>(
+        stream: AuthService.instance.streamCurrentUserProfile(),
+        builder: (context, snapshot) {
+          final profile = snapshot.data;
+          final ownerName = profile?.name ?? 'Renisha Patel';
+          final ownerEmail = profile?.email.isNotEmpty == true
+              ? profile!.email
+              : 'renisha@pgfindar.com';
+          final businessName = profile?.businessName.isNotEmpty == true
+              ? profile!.businessName
+              : 'Renisha Stays & Residences';
+          final bankAccount = profile?.bankAccount.isNotEmpty == true
+              ? profile!.bankAccount
+              : 'HDFC Bank ****4920';
+
+          return Column(
+            children: [
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(20, topPadding + 14, 20, 26),
+                decoration: const BoxDecoration(
+                  color: headerMint,
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(36),
+                    bottomRight: Radius.circular(36),
                   ),
                 ),
-
-                const SizedBox(height: 18),
-
-                Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.9),
-                          width: 2.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          AppPlaceholders.defaultUserAvatar,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Container(
-                              color: OwnerColors.primary,
-                              child: const Icon(
-                                Icons.person,
-                                color: Colors.white,
-                                size: 38,
-                              ),
-                            );
-                          },
-                        ),
+                    const Text(
+                      'Owner Profile',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: OwnerColors.textHeading,
                       ),
                     ),
 
-                    const SizedBox(width: 18),
+                    const SizedBox(height: 18),
 
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Renisha Patel',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: OwnerColors.textHeading,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          const Text(
-                            'renisha@pgfindar.com',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: OwnerColors.textProfileMuted,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 3.5,
-                            ),
-                            decoration: BoxDecoration(
+                    Row(
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
                               color: Colors.white.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: OwnerColors.primary.withValues(
-                                  alpha: 0.3,
+                              width: 2.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              AppPlaceholders.defaultUserAvatar,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: OwnerColors.primary,
+                                  child: const Icon(
+                                    Icons.person,
+                                    color: Colors.white,
+                                    size: 38,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 18),
+
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                ownerName,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: OwnerColors.textHeading,
                                 ),
                               ),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.verified_rounded,
-                                  size: 13,
-                                  color: OwnerColors.primary,
+                              const SizedBox(height: 3),
+                              Text(
+                                ownerEmail,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: OwnerColors.textProfileMuted,
+                                  fontWeight: FontWeight.w500,
                                 ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Verified PG Owner',
-                                  style: TextStyle(
-                                    color: OwnerColors.primary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: OwnerColors.primary.withValues(
+                                      alpha: 0.3,
+                                    ),
                                   ),
                                 ),
-                              ],
-                            ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.verified_rounded,
+                                      size: 13,
+                                      color: OwnerColors.primary,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Verified PG Owner',
+                                      style: TextStyle(
+                                        color: OwnerColors.primary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-
-          Expanded(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 95),
-              child: Column(
-                children: [
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.edit_outlined,
-                    title: 'Edit Personal Details',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Edit Personal Details tapped'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: OwnerColors.mintDivider,
-                  ),
-
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.storefront_outlined,
-                    title: 'Business Information',
-                    subtitle: 'Renisha Stays & Residences',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Renisha Stays & Residences'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: OwnerColors.mintDivider,
-                  ),
-
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.account_balance_outlined,
-                    title: 'Payout Bank Accounts',
-                    subtitle: 'HDFC Bank ****4920',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Payout Bank Accounts tapped'),
-                          duration: Duration(seconds: 1),
-                        ),
-                      );
-                    },
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: OwnerColors.mintDivider,
-                  ),
-
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.help_outline_rounded,
-                    title: 'Help & Support for Owners',
-                    onTap: () => _showOwnerHelpSupportModal(context),
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: OwnerColors.mintDivider,
-                  ),
-
-                  _buildMenuItem(
-                    context: context,
-                    icon: Icons.logout_rounded,
-                    title: 'Logout',
-                    titleColor: OwnerColors.errorAlt,
-                    iconColor: OwnerColors.errorAlt,
-                    onTap: () => _handleLogout(context),
-                  ),
-                  const Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: OwnerColors.mintDivider,
-                  ),
-                ],
               ),
-            ),
-          ),
-        ],
+
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 95),
+                  child: Column(
+                    children: [
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.edit_outlined,
+                        title: 'Edit Personal Details',
+                        subtitle: ownerName,
+                        onTap: () => _showEditFieldDialog(
+                          context: context,
+                          title: 'Edit Personal Details',
+                          label: 'Full Name',
+                          initialValue: ownerName,
+                          onSave: (val) =>
+                              AuthService.instance.updateProfile(name: val),
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.storefront_outlined,
+                        title: 'Business Information',
+                        subtitle: businessName,
+                        onTap: () => _showEditFieldDialog(
+                          context: context,
+                          title: 'Business Information',
+                          label: 'Business / Residency Name',
+                          initialValue: businessName,
+                          onSave: (val) => AuthService.instance.updateProfile(
+                            name: ownerName,
+                            businessName: val,
+                          ),
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.account_balance_outlined,
+                        title: 'Payout Bank Accounts',
+                        subtitle: bankAccount,
+                        onTap: () => _showEditFieldDialog(
+                          context: context,
+                          title: 'Payout Bank Account',
+                          label: 'Bank Name & Account Last Digits',
+                          initialValue: bankAccount,
+                          onSave: (val) => AuthService.instance.updateProfile(
+                            name: ownerName,
+                            bankAccount: val,
+                          ),
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.help_outline_rounded,
+                        title: 'Help & Support for Owners',
+                        onTap: () => _showOwnerHelpSupportModal(context),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.logout_rounded,
+                        title: 'Logout',
+                        titleColor: OwnerColors.errorAlt,
+                        iconColor: OwnerColors.errorAlt,
+                        onTap: () => _handleLogout(context),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

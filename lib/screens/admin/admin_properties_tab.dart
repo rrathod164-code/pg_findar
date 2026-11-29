@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:pg_findar/resources/theme.dart';
+import 'package:pg_findar/screens/user/user_home_screen.dart';
+import 'package:pg_findar/services/auth_service.dart';
+import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
 
-/// Admin Properties / Pgs Tab (Screenshot 3)
+/// Admin Properties / Pgs Tab
 class AdminPropertiesTab extends StatefulWidget {
   const AdminPropertiesTab({super.key});
 
@@ -11,73 +15,6 @@ class AdminPropertiesTab extends StatefulWidget {
 
 class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
   final TextEditingController _searchController = TextEditingController();
-
-  final List<Map<String, String>> _allProperties = [
-    {
-      'name': 'Green Valley PG',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 6,500',
-      'status': 'Active',
-      'image': 'assets/images/GreenVally.png',
-    },
-    {
-      'name': 'Royal PG',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 6,500',
-      'status': 'Active',
-      'image': 'assets/images/royal.png',
-    },
-    {
-      'name': 'Shivam PG',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 8,500',
-      'status': 'Active',
-      'image': 'assets/images/Shanti.png',
-    },
-    {
-      'name': 'Maple PG',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 7,500',
-      'status': 'Active',
-      'image': 'assets/images/Sunshine.png',
-    },
-    {
-      'name': 'Beary besti hostel',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 8,500',
-      'status': 'Active',
-      'image': 'assets/images/Comfert.png',
-    },
-    {
-      'name': 'Galaxy Prime Hostel',
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 10,500',
-      'status': 'Active',
-      'image': 'assets/images/metro.png',
-    },
-    {
-      'name': "Kashmira's PG",
-      'location': 'Rajkot, Gujarat',
-      'type': 'PG',
-      'price': '₹ 6,500',
-      'status': 'Active',
-      'image': 'assets/images/Shanti.png',
-    },
-    {
-      'name': 'Divine Girls Hostel',
-      'location': 'Rajkot, Gujarat',
-      'type': 'Hostel',
-      'price': '₹ 7,500',
-      'status': 'Active',
-      'image': 'assets/images/Sunshine.png',
-    },
-  ];
 
   @override
   void initState() {
@@ -94,12 +31,6 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.toLowerCase().trim();
-
-    final filteredProperties = _allProperties.where((prop) {
-      return query.isEmpty ||
-          prop['name']!.toLowerCase().contains(query) ||
-          prop['location']!.toLowerCase().contains(query);
-    }).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16.0),
@@ -132,7 +63,7 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                     controller: _searchController,
                     decoration: const InputDecoration(
                       icon: Icon(Icons.search, color: Colors.black87, size: 22),
-                      hintText: 'Search users..',
+                      hintText: 'Search properties..',
                       hintStyle: TextStyle(
                         color: Color(0xFF7CA397),
                         fontSize: 15,
@@ -170,117 +101,167 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
           const SizedBox(height: 18),
 
           Expanded(
-            child: filteredProperties.isEmpty
-                ? const Center(
+            child: StreamBuilder<List<PGAccommodation>>(
+              stream: DatabaseService.instance.streamAllProperties(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) {
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF13B99D),
+                    ),
+                  );
+                }
+
+                final allProps = snapshot.data ?? [];
+                final filteredProperties = allProps.where((prop) {
+                  return query.isEmpty ||
+                      prop.name.toLowerCase().contains(query) ||
+                      prop.location.toLowerCase().contains(query) ||
+                      prop.city.toLowerCase().contains(query);
+                }).toList();
+
+                if (filteredProperties.isEmpty) {
+                  return const Center(
                     child: Text(
                       'No properties found',
                       style: TextStyle(fontSize: 16, color: Colors.grey),
                     ),
-                  )
-                : ListView.builder(
-                    itemCount: filteredProperties.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredProperties[index];
+                  );
+                }
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x06000000),
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
+                return ListView.builder(
+                  itemCount: filteredProperties.length,
+                  itemBuilder: (context, index) {
+                    final pg = filteredProperties[index];
+                    final isActive =
+                        pg.status.toLowerCase() == 'active' ||
+                        pg.status.toLowerCase() == 'approved';
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x06000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: AppImage(
+                              imageUrl: pg.imageUrl,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
                             ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: AppImage(
-                                imageUrl: item['image']!,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    item['name']!,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.black,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    item['location']!,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  item['type']!,
+                                  pg.name,
                                   style: const TextStyle(
-                                    fontSize: 13,
+                                    fontSize: 17,
                                     fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  pg.location,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
                                     color: Color(0xFF94A3B8),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  item['price']!,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF2E7D32),
-                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                pg.category,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF94A3B8),
                                 ),
-                                const SizedBox(height: 4),
-                                Container(
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '₹ ${pg.price.toInt()}',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF2E7D32),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              GestureDetector(
+                                onTap: () async {
+                                  final nextStatus =
+                                      isActive ? 'Pending' : 'Active';
+                                  await DatabaseService.instance
+                                      .updatePropertyStatus(pg.id, nextStatus);
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${pg.name} status updated to $nextStatus',
+                                      ),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                },
+                                child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFC3F3D8),
+                                    color: isActive
+                                        ? const Color(0xFFC3F3D8)
+                                        : const Color(0xFFFEE6A8),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Text(
-                                    item['status']!,
-                                    style: const TextStyle(
+                                    pg.status,
+                                    style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF2E7D32),
+                                      color: isActive
+                                          ? const Color(0xFF2E7D32)
+                                          : const Color(0xFFB45309),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -292,7 +273,7 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
     final nameController = TextEditingController();
     final locationController = TextEditingController();
     final priceController = TextEditingController();
-    String selectedType = 'PG';
+    String selectedCategory = 'Boys PG';
 
     showModalBottomSheet(
       context: context,
@@ -336,7 +317,7 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                     controller: locationController,
                     decoration: const InputDecoration(
                       labelText: 'Location',
-                      hintText: 'e.g. Rajkot, Gujarat',
+                      hintText: 'e.g. Kalawad Road, Rajkot',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -354,8 +335,9 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                       ),
                       const SizedBox(width: 12),
                       DropdownButton<String>(
-                        value: selectedType,
-                        items: ['PG', 'Hostel'].map((t) {
+                        value: selectedCategory,
+                        items: ['Boys PG', 'Girls PG', 'Hostels', 'Flats']
+                            .map((t) {
                           return DropdownMenuItem(
                             value: t,
                             child: Text(t),
@@ -364,7 +346,7 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                         onChanged: (val) {
                           if (val != null) {
                             setSheetState(() {
-                              selectedType = val;
+                              selectedCategory = val;
                             });
                           }
                         },
@@ -382,25 +364,43 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
                         if (nameController.text.trim().isEmpty) return;
-                        setState(() {
-                          _allProperties.insert(0, {
-                            'name': nameController.text.trim(),
-                            'location': locationController.text.trim().isEmpty
-                                ? 'Rajkot, Gujarat'
-                                : locationController.text.trim(),
-                            'type': selectedType,
-                            'price':
-                                '₹ ${priceController.text.trim().isEmpty ? '6,500' : priceController.text.trim()}',
-                            'status': 'Active',
-                            'image': 'assets/images/GreenVally.png',
-                          });
-                        });
+                        final price =
+                            double.tryParse(priceController.text.trim()) ??
+                            6500;
+                        final newPg = PGAccommodation(
+                          id: 'pg_${DateTime.now().millisecondsSinceEpoch}',
+                          name: nameController.text.trim(),
+                          location: locationController.text.trim().isEmpty
+                              ? 'Kalawad Road, Rajkot'
+                              : locationController.text.trim(),
+                          city: 'Rajkot',
+                          price: price,
+                          rating: 4.8,
+                          category: selectedCategory,
+                          gender: selectedCategory.contains('Girl')
+                              ? 'Girls'
+                              : (selectedCategory.contains('Boy')
+                                    ? 'Boys'
+                                    : 'Both'),
+                          imageUrl: AppPlaceholders.defaultPgImage,
+                          hasWifi: true,
+                          hasFood: true,
+                          isPopular: true,
+                          organizerId: AuthService.instance.currentUid.isNotEmpty
+                              ? AuthService.instance.currentUid
+                              : 'organizer13',
+                          status: 'Active',
+                        );
+
+                        await DatabaseService.instance.addProperty(newPg);
+                        if (!context.mounted) return;
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Property added successfully'),
+                            content: Text('Property published to database!'),
+                            backgroundColor: Color(0xFF13B99D),
                           ),
                         );
                       },

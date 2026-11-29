@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/dashboard_background.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -19,14 +20,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: 'User');
-    _emailController = TextEditingController(text: 'user@gmail.com');
+    final user = AuthService.instance.currentUser;
+    _nameController = TextEditingController(text: user?.displayName ?? 'User');
+    _emailController = TextEditingController(
+      text: user?.email ?? 'user@gmail.com',
+    );
     _passwordController = TextEditingController();
     _confirmPasswordController = TextEditingController();
+    _loadLatestProfile();
+  }
+
+  Future<void> _loadLatestProfile() async {
+    final profile = await AuthService.instance.getCurrentUserProfile();
+    if (!mounted || profile == null) return;
+    setState(() {
+      _nameController.text = profile.name;
+      _emailController.text = profile.email;
+    });
   }
 
   @override
@@ -38,7 +53,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
+    if (_isSaving) return;
     final String newName = _nameController.text.trim();
     final String newEmail = _emailController.text.trim();
     final String newPassword = _passwordController.text;
@@ -61,16 +77,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       }
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profile updated successfully!'),
-        backgroundColor: primaryGreen,
-        duration: Duration(seconds: 2),
-      ),
-    );
-
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
+    setState(() => _isSaving = true);
+    try {
+      await AuthService.instance.updateProfile(
+        name: newName,
+        newPassword: newPassword.isNotEmpty ? newPassword : null,
+      );
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Profile updated successfully!'),
+          backgroundColor: primaryGreen,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      _showToast(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 
