@@ -15,6 +15,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _emailController;
+  late final TextEditingController _phoneController;
   late final TextEditingController _passwordController;
   late final TextEditingController _confirmPasswordController;
 
@@ -30,6 +31,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController = TextEditingController(
       text: user?.email ?? 'user@gmail.com',
     );
+    _phoneController = TextEditingController();
     _passwordController = TextEditingController();
     _confirmPasswordController = TextEditingController();
     _loadLatestProfile();
@@ -41,6 +43,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() {
       _nameController.text = profile.name;
       _emailController.text = profile.email;
+      _phoneController.text = profile.phone;
     });
   }
 
@@ -48,6 +51,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
+    _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -57,6 +61,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (_isSaving) return;
     final String newName = _nameController.text.trim();
     final String newEmail = _emailController.text.trim();
+    final String newPhone = _phoneController.text.trim();
     final String newPassword = _passwordController.text;
     final String confirmPassword = _confirmPasswordController.text;
 
@@ -71,6 +76,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
 
     if (newPassword.isNotEmpty) {
+      if (newPassword.length < 8) {
+        _showToast('Password must be at least 8 characters');
+        return;
+      }
       if (newPassword != confirmPassword) {
         _showToast('Passwords do not match');
         return;
@@ -79,17 +88,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     setState(() => _isSaving = true);
     try {
-      await AuthService.instance.updateProfile(
+      final verificationSent = await AuthService.instance.updateProfile(
         name: newName,
+        email: newEmail,
+        phone: newPhone.isNotEmpty ? newPhone : null,
         newPassword: newPassword.isNotEmpty ? newPassword : null,
       );
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
+        SnackBar(
+          content: Text(
+            verificationSent
+                ? 'Profile saved! Check $newEmail to verify your new email.'
+                : 'Profile updated successfully!',
+          ),
           backgroundColor: primaryGreen,
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 3),
         ),
       );
       if (Navigator.canPop(context)) {
@@ -187,6 +202,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         hintText: AppPlaceholders.emailHint,
                         icon: Icons.email_outlined,
                         keyboardType: TextInputType.emailAddress,
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      _buildFieldLabel('Phone'),
+                      const SizedBox(height: 8),
+                      _buildInputField(
+                        controller: _phoneController,
+                        hintText: AppPlaceholders.phoneHint,
+                        icon: Icons.phone_outlined,
+                        keyboardType: TextInputType.phone,
                       ),
 
                       const SizedBox(height: 20),

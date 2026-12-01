@@ -3,77 +3,12 @@ import 'package:pg_findar/resources/theme.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
 import 'package:pg_findar/widgets/dashboard_background.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 import 'user_home_screen.dart';
 import '../pg_details/pg_detail_screen.dart';
 
 class SavedScreen extends StatelessWidget {
   const SavedScreen({super.key});
-
-  static final List<PGAccommodation> staticSavedPgs = [
-    PGAccommodation(
-      id: '1',
-      name: 'Green Valley PG',
-      location: 'Kalawad Road, Rajkot',
-      city: 'Rajkot',
-      price: 6500,
-      rating: 4.8,
-      category: 'Boys PG',
-      gender: 'Boys',
-      imageUrl: AppPlaceholders.defaultPgImage,
-      hasWifi: true,
-      hasAC: true,
-      hasFood: true,
-      hasParking: true,
-      hasLaundry: true,
-      hasTV: true,
-      hasFridge: true,
-      hasGeyser: true,
-      isPopular: true,
-      isNearby: false,
-    ),
-    PGAccommodation(
-      id: '2',
-      name: 'Sunshine Residency',
-      location: '150 Feet Ring Road, Rajkot',
-      city: 'Rajkot',
-      price: 7500,
-      rating: 4.9,
-      category: 'Girls PG',
-      gender: 'Girls',
-      imageUrl: 'assets/images/Sunshine.png',
-      hasWifi: true,
-      hasAC: true,
-      hasFood: true,
-      hasParking: false,
-      hasLaundry: true,
-      hasTV: true,
-      hasFridge: true,
-      hasGeyser: true,
-      isPopular: true,
-      isNearby: false,
-    ),
-    PGAccommodation(
-      id: '3',
-      name: 'Royal Living PG',
-      location: 'University Road, Rajkot',
-      city: 'Rajkot',
-      price: 6000,
-      rating: 4.7,
-      category: 'Boys PG',
-      gender: 'Boys',
-      imageUrl: 'assets/images/royal.png',
-      hasWifi: true,
-      hasAC: true,
-      hasFood: true,
-      hasParking: true,
-      hasLaundry: true,
-      hasTV: true,
-      hasFridge: true,
-      hasGeyser: true,
-      isPopular: true,
-      isNearby: true,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -103,12 +38,14 @@ class SavedScreen extends StatelessWidget {
 
               return StreamBuilder<List<PGAccommodation>>(
                 stream: DatabaseService.instance.streamApprovedProperties(),
-                initialData: HomeScreen.samplePGs,
                 builder: (context, pgSnap) {
-                  final allPgs = (pgSnap.data != null &&
-                          pgSnap.data!.isNotEmpty)
-                      ? pgSnap.data!
-                      : HomeScreen.samplePGs;
+                  if (favSnap.hasError || pgSnap.hasError) {
+                    return StreamErrorView(
+                      error: favSnap.error ?? pgSnap.error,
+                      title: 'Could not load saved PGs',
+                    );
+                  }
+                  final allPgs = pgSnap.data ?? const <PGAccommodation>[];
                   final savedPgs =
                       allPgs.where((p) => favIds.contains(p.id)).toList();
 

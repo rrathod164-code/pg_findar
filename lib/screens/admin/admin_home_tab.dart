@@ -4,10 +4,13 @@ import 'package:pg_findar/screens/user/user_booking_screen.dart';
 import 'package:pg_findar/screens/user/user_home_screen.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 /// Admin Home Dashboard Tab
 class AdminHomeTab extends StatelessWidget {
-  const AdminHomeTab({super.key});
+  final ValueChanged<int>? onNavigateTab;
+
+  const AdminHomeTab({super.key, this.onNavigateTab});
 
   @override
   Widget build(BuildContext context) {
@@ -21,6 +24,9 @@ class AdminHomeTab extends StatelessWidget {
           builder: (context, bookSnap) {
             final bookings = bookSnap.data ?? [];
             final bookingsCount = bookings.length;
+            final pendingBookingsCount = bookings
+                .where((b) => b.status.toLowerCase() == 'pending')
+                .length;
             final totalRevenue = bookings
                 .where((b) {
                   final s = b.status.toLowerCase();
@@ -31,7 +37,17 @@ class AdminHomeTab extends StatelessWidget {
             return StreamBuilder<List<PGAccommodation>>(
               stream: DatabaseService.instance.streamAllProperties(),
               builder: (context, pgSnap) {
-                final pgsCount = pgSnap.data?.length ?? 0;
+                if (userSnap.hasError || bookSnap.hasError || pgSnap.hasError) {
+                  return StreamErrorView(
+                    error: userSnap.error ?? bookSnap.error ?? pgSnap.error,
+                    title: 'Could not load admin dashboard',
+                  );
+                }
+                final pgs = pgSnap.data ?? [];
+                final pgsCount = pgs.length;
+                final pendingPgsCount = pgs
+                    .where((p) => p.status.toLowerCase() == 'pending')
+                    .length;
                 final latestBooking =
                     bookings.isNotEmpty ? bookings.first : null;
 
@@ -43,7 +59,11 @@ class AdminHomeTab extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildTopAppBar(context),
+                      _buildTopAppBar(
+                        context,
+                        pendingBookings: pendingBookingsCount,
+                        pendingPgs: pendingPgsCount,
+                      ),
                       const SizedBox(height: 24),
                       _buildWelcomeHeader(),
                       const SizedBox(height: 28),
@@ -68,22 +88,95 @@ class AdminHomeTab extends StatelessWidget {
   }
 
   /// Top App Bar (Hamburger menu on left, notification bell & profile avatar on right)
-  Widget _buildTopAppBar(BuildContext context) {
+  Widget _buildTopAppBar(
+    BuildContext context, {
+    required int pendingBookings,
+    required int pendingPgs,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         IconButton(
-          onPressed: () {},
+          onPressed: () {
+            showModalBottomSheet(
+              context: context,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (ctx) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.people_outline_rounded),
+                      title: const Text('Manage Users'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onNavigateTab?.call(1);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.book_outlined),
+                      title: const Text('Manage Bookings'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onNavigateTab?.call(2);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.other_houses_outlined),
+                      title: const Text('Manage Properties'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onNavigateTab?.call(3);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.more_horiz_rounded),
+                      title: const Text('Reviews & Settings'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onNavigateTab?.call(4);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
           icon: const Icon(Icons.menu, size: 28, color: Colors.black87),
         ),
         Row(
           children: [
             IconButton(
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('All admin notifications are up to date.'),
-                    behavior: SnackBarBehavior.floating,
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Pending Approvals'),
+                    content: Text(
+                      '• $pendingBookings pending booking request(s)\n• $pendingPgs PG propert${pendingPgs == 1 ? 'y' : 'ies'} awaiting approval',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          onNavigateTab?.call(2);
+                        },
+                        child: const Text('View Bookings'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF13B99D),
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          onNavigateTab?.call(3);
+                        },
+                        child: const Text('View PGs'),
+                      ),
+                    ],
                   ),
                 );
               },
@@ -94,13 +187,16 @@ class AdminHomeTab extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const CircleAvatar(
-              radius: 22,
-              backgroundColor: Color(0xFFDFE2E6),
-              child: Icon(
-                Icons.person_outline_rounded,
-                color: Colors.black54,
-                size: 26,
+            GestureDetector(
+              onTap: () => onNavigateTab?.call(4),
+              child: const CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0xFFDFE2E6),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  color: Colors.black54,
+                  size: 26,
+                ),
               ),
             ),
           ],
@@ -161,6 +257,7 @@ class AdminHomeTab extends StatelessWidget {
                 icon: Icons.person_outline_rounded,
                 title: 'Total Users',
                 count: '$usersCount',
+                onTap: () => onNavigateTab?.call(1),
               ),
             ),
             const SizedBox(width: 16),
@@ -169,6 +266,7 @@ class AdminHomeTab extends StatelessWidget {
                 icon: Icons.book_outlined,
                 title: 'Bookings',
                 count: '$bookingsCount',
+                onTap: () => onNavigateTab?.call(2),
               ),
             ),
           ],
@@ -181,6 +279,7 @@ class AdminHomeTab extends StatelessWidget {
                 icon: Icons.home_outlined,
                 title: 'PGs',
                 count: '$pgsCount',
+                onTap: () => onNavigateTab?.call(3),
               ),
             ),
             const SizedBox(width: 16),
@@ -189,6 +288,7 @@ class AdminHomeTab extends StatelessWidget {
                 icon: Icons.currency_rupee,
                 title: 'Revenue',
                 count: '$revenue',
+                onTap: () => onNavigateTab?.call(2),
               ),
             ),
           ],
@@ -202,8 +302,11 @@ class AdminHomeTab extends StatelessWidget {
     required IconData icon,
     required String title,
     required String count,
+    VoidCallback? onTap,
   }) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -252,6 +355,7 @@ class AdminHomeTab extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 

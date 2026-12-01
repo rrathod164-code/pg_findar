@@ -18,35 +18,54 @@ service cloud.firestore {
       return isSignedIn() && (getUserRole() == 'owner' || isAdmin());
     }
 
-    // Users collection: self-read/write + admin moderation
+    function isSeededOwner(id) {
+      return id == 'organizer13' || id == 'owner13' || id == '';
+    }
+
+    // Users collection: self-read/update (without changing role/status) + admin moderation
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if (isSignedIn() && request.auth.uid == userId) || isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.status == resource.data.status
+      );
       allow delete: if isAdmin();
     }
 
-    // Properties collection: public/signed-in read, owner/admin write
+    // Properties collection: public read, owner/admin write, signed-in rating recalculation
     match /properties/{propertyId} {
       allow read: if true;
       allow create: if isOwner();
-      allow update: if isAdmin() || (isOwner() && resource.data.organizerId == request.auth.uid);
-      allow delete: if isAdmin() || (isOwner() && resource.data.organizerId == request.auth.uid);
+      allow update: if isAdmin() ||
+        (isOwner() && (resource.data.organizerId == request.auth.uid || isSeededOwner(resource.data.organizerId))) ||
+        (isSignedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'rooms']));
+      allow delete: if isAdmin() ||
+        (isOwner() && (resource.data.organizerId == request.auth.uid || isSeededOwner(resource.data.organizerId)));
     }
 
     // Bookings collection: tenant, property owner, or admin
     match /bookings/{bookingId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.userId == '' ||
+        resource.data.ownerId == request.auth.uid ||
+        isSeededOwner(resource.data.ownerId) ||
+        isAdmin()
+      );
       allow create: if isSignedIn();
       allow update: if isSignedIn() && (
         resource.data.userId == request.auth.uid ||
         resource.data.ownerId == request.auth.uid ||
+        (isOwner() && isSeededOwner(resource.data.ownerId)) ||
         isAdmin()
       );
       allow delete: if isAdmin();
     }
 
-    // Reviews collection: signed-in users create/update own reviews, public read
+    // Reviews collection: public read, signed-in create, owner-of-review or admin update/delete
     match /reviews/{reviewId} {
       allow read: if true;
       allow create: if isSignedIn();

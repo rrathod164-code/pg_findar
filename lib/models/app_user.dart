@@ -27,7 +27,6 @@ class AppUser {
 
   bool get isAdmin => role.toLowerCase() == 'admin';
   bool get isOwner => role.toLowerCase() == 'owner';
-  bool get isUser => role.toLowerCase() == 'user';
   bool get isBlocked => status.toLowerCase() == 'blocked';
 
   Map<String, dynamic> toMap() {

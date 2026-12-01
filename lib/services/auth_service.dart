@@ -20,43 +20,36 @@ class AuthService {
     return e == 'owner@pgfindar.com' || e == 'organizer@pgfindar.com';
   }
 
-  Stream<User?> get authStateChanges => FirebaseService.isInitialized
-      ? _auth.authStateChanges()
-      : Stream.value(null);
+  AppUser _mapUserDoc(User user, DocumentSnapshot<Map<String, dynamic>> doc) {
+    if (doc.exists && doc.data() != null) {
+      return AppUser.fromMap(doc.data()!, doc.id);
+    }
+    return AppUser(
+      uid: user.uid,
+      name: user.displayName ?? 'User',
+      email: user.email ?? '',
+      role: _inferRoleFromEmail(user.email ?? ''),
+      createdAt: DateTime.now(),
+    );
+  }
 
   Future<AppUser?> getCurrentUserProfile() async {
     if (!FirebaseService.isInitialized) return null;
     final user = currentUser;
     if (user == null) return null;
     final doc = await _db.collection('users').doc(user.uid).get();
-    if (!doc.exists || doc.data() == null) {
-      return AppUser(
-        uid: user.uid,
-        name: user.displayName ?? 'User',
-        email: user.email ?? '',
-        role: _inferRoleFromEmail(user.email ?? ''),
-        createdAt: DateTime.now(),
-      );
-    }
-    return AppUser.fromMap(doc.data()!, doc.id);
+    return _mapUserDoc(user, doc);
   }
 
   Stream<AppUser?> streamCurrentUserProfile() {
     if (!FirebaseService.isInitialized) return Stream.value(null);
     final user = currentUser;
     if (user == null) return Stream.value(null);
-    return _db.collection('users').doc(user.uid).snapshots().map((doc) {
-      if (!doc.exists || doc.data() == null) {
-        return AppUser(
-          uid: user.uid,
-          name: user.displayName ?? 'User',
-          email: user.email ?? '',
-          role: _inferRoleFromEmail(user.email ?? ''),
-          createdAt: DateTime.now(),
-        );
-      }
-      return AppUser.fromMap(doc.data()!, doc.id);
-    });
+    return _db
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .map((doc) => _mapUserDoc(user, doc));
   }
 
   String _inferRoleFromEmail(String email) {
@@ -210,8 +203,9 @@ class AuthService {
     }
   }
 
-  Future<void> updateProfile({
+  Future<bool> updateProfile({
     required String name,
+    String? email,
     String? phone,
     String? newPassword,
     String? businessName,
@@ -227,13 +221,16 @@ class AuthService {
     if (businessName != null) updates['businessName'] = businessName.trim();
     if (bankAccount != null) updates['bankAccount'] = bankAccount.trim();
 
-    await _db
-        .collection('users')
-        .doc(user.uid)
-        .set(updates, SetOptions(merge: true));
-
-    if (user.displayName != name.trim()) {
-      await user.updateDisplayName(name.trim());
+    bool verificationEmailSent = false;
+    if (email != null &&
+        email.trim().isNotEmpty &&
+        email.trim().toLowerCase() != (user.email ?? '').toLowerCase()) {
+      try {
+        await user.verifyBeforeUpdateEmail(email.trim());
+        verificationEmailSent = true;
+      } on FirebaseAuthException catch (e) {
+        throw Exception(_friendlyAuthError(e));
+      }
     }
 
     if (newPassword != null && newPassword.isNotEmpty) {
@@ -243,6 +240,16 @@ class AuthService {
         throw Exception(_friendlyAuthError(e));
       }
     }
+
+    await _db
+        .collection('users')
+        .doc(user.uid)
+        .set(updates, SetOptions(merge: true));
+
+    if (user.displayName != name.trim()) {
+      await user.updateDisplayName(name.trim());
+    }
+    return verificationEmailSent;
   }
 
   Future<void> signOut() async {

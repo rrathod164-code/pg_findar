@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:pg_findar/screens/user/user_my_reviews_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
-import '../auth/login_screen.dart';
+import 'package:pg_findar/widgets/logout_dialog.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 /// Admin More Tab (Screenshot 2)
 class AdminMoreTab extends StatefulWidget {
@@ -31,6 +32,11 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
           const SizedBox(height: 28),
 
           _buildMoreMenuItem(
+            icon: Icons.person_outline_rounded,
+            title: 'Admin Profile & Password',
+            onTap: _showEditAdminProfileDialog,
+          ),
+          _buildMoreMenuItem(
             icon: Icons.star_border_rounded,
             title: 'Reviews',
             onTap: _showReviewsDialog,
@@ -38,26 +44,139 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
           _buildMoreMenuItem(
             icon: Icons.help_outline_rounded,
             title: 'Help & Support',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Help & Support section opened')),
-              );
-            },
+            onTap: () => _showInfoDialog(
+              'Help & Support',
+              'Admin Support Email: admin-support@pgfindar.com\nHelpline: +91 98765 43210\n\nUse Users, Booking, and PGs tabs to moderate accounts, approve properties, and manage bookings.',
+            ),
           ),
           _buildMoreMenuItem(
             icon: Icons.lock_outline_rounded,
             title: 'Privacy Policy',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Privacy Policy opened')),
-              );
-            },
+            onTap: () => _showInfoDialog(
+              'Privacy Policy',
+              'PG Finder collects only required account, booking, and property details to connect tenants with verified PG owners. Admin actions are logged for platform safety.',
+            ),
           ),
           _buildMoreMenuItem(
             icon: Icons.logout_rounded,
             title: 'Logout',
             isLogout: true,
-            onTap: _showLogoutConfirmationDialog,
+            onTap: () => LogoutDialog.show(context),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditAdminProfileDialog() async {
+    final profile = await AuthService.instance.getCurrentUserProfile();
+    if (!mounted) return;
+    final nameController =
+        TextEditingController(text: profile?.name ?? 'Admin');
+    final phoneController =
+        TextEditingController(text: profile?.phone ?? '+91 98765 43210');
+    final passwordController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Admin Profile & Password'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'Admin Name'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: phoneController,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Phone Number'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: passwordController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'New Password (optional, 8+ chars)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF13B99D),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final name = nameController.text.trim();
+              final phone = phoneController.text.trim();
+              final pass = passwordController.text;
+              if (name.isEmpty) return;
+              if (pass.isNotEmpty && pass.length < 8) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Password must be at least 8 characters.'),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+                return;
+              }
+              try {
+                await AuthService.instance.updateProfile(
+                  name: name,
+                  phone: phone,
+                  newPassword: pass.isNotEmpty ? pass : null,
+                );
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Admin profile updated!'),
+                      backgroundColor: Color(0xFF13B99D),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: Colors.redAccent,
+                  ),
+                );
+              }
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      nameController.dispose();
+      phoneController.dispose();
+      passwordController.dispose();
+    });
+  }
+
+  void _showInfoDialog(String title, String body) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -75,6 +194,12 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
             child: StreamBuilder<List<UserReview>>(
               stream: DatabaseService.instance.streamAllReviews(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return StreamErrorView(
+                    error: snapshot.error,
+                    title: 'Could not load reviews',
+                  );
+                }
                 final reviews = snapshot.data ?? [];
                 if (reviews.isEmpty) {
                   return const Padding(
@@ -98,6 +223,25 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.redAccent,
+                          ),
+                          onPressed: () async {
+                            try {
+                              await DatabaseService.instance.deleteReview(
+                                r.id,
+                                r.pgId,
+                              );
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Delete failed: $e')),
+                              );
+                            }
+                          },
+                        ),
                       );
                     },
                   ),
@@ -111,137 +255,6 @@ class _AdminMoreTabState extends State<AdminMoreTab> {
               child: const Text('Close'),
             ),
           ],
-        );
-      },
-    );
-  }
-
-  /// Logout Confirmation Dialog (Pixel-Perfect Matching Screenshot 6)
-  void _showLogoutConfirmationDialog() {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          backgroundColor: const Color(0xFFFDF0F0), // Soft blush background
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 28.0,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Circular grey icon background
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFDFE2E6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.logout_rounded,
-                    color: Colors.black87,
-                    size: 26,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Title Text
-                const Text(
-                  'Logout?',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFD32F2F),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Subtitle Text
-                const Text(
-                  'Are you sure you want to\nlogout from your account?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF7A8B9A),
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Action Buttons Row (Cancle & Logout)
-                Row(
-                  children: [
-                    // Cancle Button
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'Cancle',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-
-                    // Logout Button
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () async {
-                          await AuthService.instance.signOut();
-                          if (!context.mounted) return;
-                          Navigator.of(context).pop();
-                          Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginPage(),
-                            ),
-                            (route) => false,
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF4D4D),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'Logout',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         );
       },
     );

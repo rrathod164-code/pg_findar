@@ -6,6 +6,7 @@ import 'package:pg_findar/screens/user/user_booking_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 class OwnerHomeScreen extends StatelessWidget {
   final VoidCallback onViewAllBookings;
@@ -37,6 +38,12 @@ class OwnerHomeScreen extends StatelessWidget {
                 return StreamBuilder<List<PGBooking>>(
                   stream: DatabaseService.instance.streamOwnerBookings(),
                   builder: (context, bookSnap) {
+                    if (propSnap.hasError || bookSnap.hasError) {
+                      return StreamErrorView(
+                        error: propSnap.error ?? bookSnap.error,
+                        title: 'Could not load owner dashboard',
+                      );
+                    }
                     final bookings = bookSnap.data ?? [];
                     final pendingCount = bookings
                         .where((b) => b.status.toLowerCase() == 'pending')
@@ -128,16 +135,36 @@ class OwnerHomeScreen extends StatelessWidget {
                                         size: 24,
                                       ),
                                       onPressed: () {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'You have $pendingCount pending booking requests to review.',
+                                        showDialog(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            title: const Text(
+                                              'Booking Notifications',
                                             ),
-                                            backgroundColor:
-                                                OwnerColors.primary,
-                                            behavior: SnackBarBehavior.floating,
+                                            content: Text(
+                                              'You have $pendingCount pending booking request(s) waiting for review.',
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx),
+                                                child: const Text('Close'),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      OwnerColors.primary,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                                onPressed: () {
+                                                  Navigator.pop(ctx);
+                                                  onViewAllBookings();
+                                                },
+                                                child: const Text(
+                                                  'Review Bookings',
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         );
                                       },
@@ -623,14 +650,29 @@ class OwnerHomeScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Booking request declined.'),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                        onPressed: () async {
+                          try {
+                            await DatabaseService.instance.updateBookingStatus(
+                              booking.id,
+                              'Cancelled',
+                            );
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Booking request declined.'),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to decline: $e'),
+                                backgroundColor: OwnerColors.error,
+                              ),
+                            );
+                          }
                         },
                         child: const Text('Decline'),
                       ),
@@ -646,15 +688,30 @@ class OwnerHomeScreen extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Booking confirmed successfully!'),
-                              backgroundColor: OwnerColors.primary,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                        onPressed: () async {
+                          try {
+                            await DatabaseService.instance.updateBookingStatus(
+                              booking.id,
+                              'Confirmed',
+                            );
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Booking confirmed successfully!'),
+                                backgroundColor: OwnerColors.primary,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to approve: $e'),
+                                backgroundColor: OwnerColors.error,
+                              ),
+                            );
+                          }
                         },
                         child: const Text('Approve'),
                       ),

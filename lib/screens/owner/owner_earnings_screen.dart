@@ -4,6 +4,7 @@ import 'package:pg_findar/resources/owner_theme.dart';
 import 'package:pg_findar/screens/user/user_booking_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 class OwnerEarningsScreen extends StatelessWidget {
   const OwnerEarningsScreen({super.key});
@@ -38,6 +39,12 @@ class OwnerEarningsScreen extends StatelessWidget {
             return StreamBuilder<List<PGBooking>>(
               stream: DatabaseService.instance.streamOwnerBookings(),
               builder: (context, bookSnap) {
+                if (bookSnap.hasError) {
+                  return StreamErrorView(
+                    error: bookSnap.error,
+                    title: 'Could not load earnings',
+                  );
+                }
                 final bookings = bookSnap.data ?? [];
                 final paidBookings = bookings.where((b) {
                   final s = b.status.toLowerCase();
@@ -51,7 +58,9 @@ class OwnerEarningsScreen extends StatelessWidget {
                   (acc, b) => acc + b.totalPaid,
                 );
 
-                // Group by Month-Year
+                // Group by Month-Year sorted chronologically (newest first)
+                final sortedPaid = List<PGBooking>.from(paidBookings)
+                  ..sort((a, b) => b.checkInDate.compareTo(a.checkInDate));
                 final Map<String, List<PGBooking>> byMonth = {};
                 const months = [
                   'January',
@@ -67,7 +76,7 @@ class OwnerEarningsScreen extends StatelessWidget {
                   'November',
                   'December',
                 ];
-                for (final b in paidBookings) {
+                for (final b in sortedPaid) {
                   final key =
                       '${months[b.checkInDate.month - 1]} ${b.checkInDate.year}';
                   byMonth.putIfAbsent(key, () => []).add(b);

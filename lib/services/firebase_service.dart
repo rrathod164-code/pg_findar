@@ -10,23 +10,15 @@ class FirebaseService {
   static Future<void> initialize() async {
     try {
       await Firebase.initializeApp();
-      if (kDebugMode) {
-        print('Firebase successfully initialized.');
-      }
+      debugPrint('Firebase successfully initialized.');
     } catch (e, stackTrace) {
-      if (kDebugMode) {
-        print('Failed to initialize Firebase: $e');
-        print(stackTrace);
-      }
+      debugPrint('Failed to initialize Firebase: $e\n$stackTrace');
       rethrow;
     }
   }
 
   /// Whether Firebase has been initialized
   static bool get isInitialized => Firebase.apps.isNotEmpty;
-
-  /// Default Firebase App instance
-  static FirebaseApp get app => Firebase.app();
 
   /// Firebase Authentication instance
   static FirebaseAuth get auth => FirebaseAuth.instance;
