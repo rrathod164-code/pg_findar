@@ -74,7 +74,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 const Text(
-                  'Your Booking is Confirmed!',
+                  'Booking Request Sent!',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pg_findar/models/app_user.dart';
 import 'package:pg_findar/services/database_service.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 /// Admin Users Tab
 class AdminUsersTab extends StatefulWidget {
@@ -12,6 +13,7 @@ class AdminUsersTab extends StatefulWidget {
 
 class _AdminUsersTabState extends State<AdminUsersTab> {
   final TextEditingController _searchController = TextEditingController();
+  String _roleFilter = 'All';
 
   @override
   void initState() {
@@ -65,13 +67,39 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
               ),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: ['All', 'User', 'Owner', 'Admin'].map((role) {
+                final selected = _roleFilter == role;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(role),
+                    selected: selected,
+                    selectedColor: const Color(0xFF5DF0A6),
+                    backgroundColor: const Color(0xFFD6F5E8),
+                    onSelected: (_) => setState(() => _roleFilter = role),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 14),
 
           // Users List
           Expanded(
             child: StreamBuilder<List<AppUser>>(
               stream: DatabaseService.instance.streamAllUsers(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return StreamErrorView(
+                    error: snapshot.error,
+                    title: 'Could not load users',
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
                   return const Center(
@@ -83,10 +111,13 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
 
                 final allUsers = snapshot.data ?? [];
                 final filteredUsers = allUsers.where((user) {
-                  if (query.isEmpty) return true;
-                  return user.name.toLowerCase().contains(query) ||
+                  final matchesRole = _roleFilter == 'All' ||
+                      user.role.toLowerCase() == _roleFilter.toLowerCase();
+                  final matchesQuery = query.isEmpty ||
+                      user.name.toLowerCase().contains(query) ||
                       user.email.toLowerCase().contains(query) ||
                       user.role.toLowerCase().contains(query);
+                  return matchesRole && matchesQuery;
                 }).toList();
 
                 if (filteredUsers.isEmpty) {
@@ -181,21 +212,7 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
                           GestureDetector(
                             onTap: user.isAdmin
                                 ? null
-                                : () async {
-                                    final nextStatus =
-                                        isBlocked ? 'Active' : 'Blocked';
-                                    await DatabaseService.instance
-                                        .updateUserStatus(user.uid, nextStatus);
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          '${user.name} marked as $nextStatus',
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  },
+                                : () => _showUserActionDialog(user),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -228,6 +245,111 @@ class _AdminUsersTabState extends State<AdminUsersTab> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showUserActionDialog(AppUser user) {
+    final nextStatus = user.isBlocked ? 'Active' : 'Blocked';
+    final nextRole = user.isOwner ? 'user' : 'owner';
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                user.name,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text('${user.email} • ${user.phone}'),
+            ),
+            ListTile(
+              leading: Icon(
+                user.isBlocked ? Icons.lock_open : Icons.block_outlined,
+              ),
+              title: Text('Mark as $nextStatus'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                try {
+                  await DatabaseService.instance.updateUserStatus(
+                    user.uid,
+                    nextStatus,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${user.name} marked as $nextStatus')),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed: $e'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.swap_horiz_rounded),
+              title: Text('Change role to ${nextRole.toUpperCase()}'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                try {
+                  await DatabaseService.instance.updateUserRole(
+                    user.uid,
+                    nextRole,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${user.name} role changed to $nextRole'),
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed: $e'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: const Text(
+                'Delete User',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+              onTap: () async {
+                Navigator.pop(ctx);
+                try {
+                  await DatabaseService.instance.deleteUser(user.uid);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('${user.name} removed.')),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

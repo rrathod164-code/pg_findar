@@ -15,6 +15,7 @@ class PaymentScreen extends StatefulWidget {
   final int members;
   final PGRoom? selectedRoom;
   final DateTime? checkInDate;
+  final String visitTime;
 
   const PaymentScreen({
     super.key,
@@ -24,6 +25,7 @@ class PaymentScreen extends StatefulWidget {
     this.members = 1,
     this.selectedRoom,
     this.checkInDate,
+    this.visitTime = 'Anytime',
   });
 
   @override
@@ -280,12 +282,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   child: Column(
                     children: [
                       _buildAmountRow(
-                        'Monthly Rent  (₹$monthlyPrice X 6)',
+                        'Rent (₹$monthlyPrice × ${widget.duration} × ${widget.members})',
                         '₹${widget.totalAmount}',
                       ),
                       const SizedBox(height: 8),
 
-                      _buildAmountRow('Security Deposit', '₹5000'),
+                      _buildAmountRow('Security Deposit', 'Pay at Check-in'),
                       const SizedBox(height: 8),
 
                       _buildAmountRow('Service Fee', '₹0'),
@@ -456,14 +458,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               duration: widget.duration,
                               members: widget.members,
                               paymentMode: 'Cash on Delivery',
+                              visitTime: widget.visitTime,
                             );
 
                             try {
                               await DatabaseService.instance.createBooking(
                                 newBooking,
                               );
-                            } catch (_) {
-                              // Proceed gracefully even if offline
+                            } catch (e) {
+                              if (!context.mounted) return;
+                              setState(() => _isSubmitting = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Could not save booking: ${e.toString().replaceFirst('Exception: ', '')}',
+                                  ),
+                                  backgroundColor: Colors.redAccent,
+                                ),
+                              );
+                              return;
                             }
 
                             if (!context.mounted) return;

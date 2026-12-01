@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pg_findar/screens/user/user_booking_screen.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 /// Admin Booking Tab
 class AdminBookingTab extends StatefulWidget {
@@ -73,7 +74,7 @@ class _AdminBookingTabState extends State<AdminBookingTab> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: ['All', 'Confirmed', 'Pending', 'Cancelled'].map((
+              children: ['All', 'Pending', 'Confirmed', 'Completed', 'Cancelled'].map((
                 filter,
               ) {
                 final isSelected = _selectedFilter == filter;
@@ -116,6 +117,12 @@ class _AdminBookingTabState extends State<AdminBookingTab> {
             child: StreamBuilder<List<PGBooking>>(
               stream: DatabaseService.instance.streamAllBookings(),
               builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return StreamErrorView(
+                    error: snapshot.error,
+                    title: 'Could not load bookings',
+                  );
+                }
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
                   return const Center(
@@ -130,9 +137,8 @@ class _AdminBookingTabState extends State<AdminBookingTab> {
                   final st = booking.status.toLowerCase();
                   final matchesFilter = _selectedFilter == 'All' ||
                       (_selectedFilter == 'Confirmed' &&
-                          (st == 'confirmed' ||
-                              st == 'approved' ||
-                              st == 'completed')) ||
+                          (st == 'confirmed' || st == 'approved')) ||
+                      (_selectedFilter == 'Completed' && st == 'completed') ||
                       (_selectedFilter == 'Pending' && st == 'pending') ||
                       (_selectedFilter == 'Cancelled' && st == 'cancelled');
                   final matchesQuery = query.isEmpty ||
@@ -232,18 +238,7 @@ class _AdminBookingTabState extends State<AdminBookingTab> {
                                 ),
                                 const SizedBox(height: 6),
                                 GestureDetector(
-                                  onTap: () async {
-                                    final nextStatus = statusLower == 'pending'
-                                        ? 'Confirmed'
-                                        : (statusLower == 'confirmed'
-                                              ? 'Cancelled'
-                                              : 'Confirmed');
-                                    await DatabaseService.instance
-                                        .updateBookingStatus(
-                                          booking.id,
-                                          nextStatus,
-                                        );
-                                  },
+                                  onTap: () => _showBookingManageSheet(booking),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 14,
@@ -299,6 +294,80 @@ class _AdminBookingTabState extends State<AdminBookingTab> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showBookingManageSheet(PGBooking booking) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                'Update Booking • ${booking.pg.name}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text('Applicant: ${booking.userName}'),
+            ),
+            for (final status in ['Pending', 'Confirmed', 'Completed', 'Cancelled'])
+              ListTile(
+                leading: const Icon(Icons.check_circle_outline),
+                title: Text('Mark as $status'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await DatabaseService.instance.updateBookingStatus(
+                      booking.id,
+                      status,
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Booking updated to $status')),
+                    );
+                  } catch (e) {
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Update failed: $e'),
+                        backgroundColor: Colors.redAccent,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+              title: const Text(
+                'Delete Booking',
+                style: TextStyle(color: Colors.redAccent),
+              ),
+              onTap: () async {
+                Navigator.pop(ctx);
+                try {
+                  await DatabaseService.instance.deleteBooking(booking.id);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Booking deleted.')),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Delete failed: $e'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

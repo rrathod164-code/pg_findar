@@ -4,6 +4,7 @@ import 'package:pg_findar/resources/theme.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/dashboard_background.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 import '../../widgets/pg_card.dart';
 import '../pg_details/pg_list_page.dart';
 
@@ -90,7 +91,7 @@ class PGAccommodation {
   final List<PGRoom>? rooms;
 
   List<PGRoom> get roomsList {
-    if (rooms != null && rooms!.isNotEmpty) return rooms!;
+    if (rooms != null) return rooms!;
     return [
       PGRoom(
         id: '${id}_r101',
@@ -407,14 +408,6 @@ class HomeScreen extends StatefulWidget {
     ),
   ];
 
-  static final List<PGAccommodation> popularPGs = samplePGs
-      .where((pg) => pg.isPopular || pg.rating >= 4.5)
-      .toList();
-
-  static final List<PGAccommodation> nearbyPGs = samplePGs
-      .where((pg) => pg.isNearby || !pg.isPopular)
-      .toList();
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -584,12 +577,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   return StreamBuilder<List<PGAccommodation>>(
                     stream: DatabaseService.instance.streamApprovedProperties(),
-                    initialData: HomeScreen.samplePGs,
                     builder: (context, pgSnap) {
-                      final allPgs = (pgSnap.data != null &&
-                              pgSnap.data!.isNotEmpty)
-                          ? pgSnap.data!
-                          : HomeScreen.samplePGs;
+                      if (pgSnap.hasError) {
+                        return StreamErrorView(
+                          error: pgSnap.error,
+                          title: 'Could not load PGs',
+                        );
+                      }
+                      final allPgs = pgSnap.data ?? const <PGAccommodation>[];
 
                       final cityFiltered = _selectedCity == 'All Cities'
                           ? allPgs
@@ -601,8 +596,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               )
                               .toList();
 
-                      final displayList =
-                          cityFiltered.isNotEmpty ? cityFiltered : allPgs;
+                      final displayList = cityFiltered;
 
                       final popularList = displayList
                           .where((pg) => pg.isPopular || pg.rating >= 4.5)
@@ -905,21 +899,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
                             SizedBox(
                               height: 242,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.only(
-                                  left: horizontalPadding - 8,
-                                  right: horizontalPadding - 8,
-                                ),
-                                itemCount: popularList.length,
-                                itemBuilder: (context, index) {
-                                  return buildPGCard(
-                                    popularList[index],
-                                    favoriteIds,
-                                  );
-                                },
-                              ),
+                              child: popularList.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            'No PGs found in $_selectedCity yet.',
+                                            style: const TextStyle(
+                                              color: Color(0xFF758595),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          TextButton(
+                                            onPressed: () {
+                                              setState(() {
+                                                _selectedCity = 'All Cities';
+                                              });
+                                            },
+                                            child: const Text('Show All Cities'),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : ListView.builder(
+                                      scrollDirection: Axis.horizontal,
+                                      physics: const BouncingScrollPhysics(),
+                                      padding: const EdgeInsets.only(
+                                        left: horizontalPadding - 8,
+                                        right: horizontalPadding - 8,
+                                      ),
+                                      itemCount: popularList.length,
+                                      itemBuilder: (context, index) {
+                                        return buildPGCard(
+                                          popularList[index],
+                                          favoriteIds,
+                                        );
+                                      },
+                                    ),
                             ),
 
                             const SizedBox(height: 18),
@@ -968,21 +987,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
                             SizedBox(
                               height: 242,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.only(
-                                  left: horizontalPadding - 8,
-                                  right: horizontalPadding - 8,
-                                ),
-                                itemCount: nearbyList.length,
-                                itemBuilder: (context, index) {
-                                  return buildPGCard(
-                                    nearbyList[index],
-                                    favoriteIds,
-                                  );
-                                },
-                              ),
+                              child: nearbyList.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            'No nearby PGs in $_selectedCity yet.',
+                                            style: const TextStyle(
+                                              color: Color(0xFF758595),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          TextButton(
+                                            onPressed: () {
+                                              setState(() {
+                                                _selectedCity = 'All Cities';
+                                              });
+                                            },
+                                            child: const Text('Show All Cities'),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : ListView.builder(
+                                      scrollDirection: Axis.horizontal,
+                                      physics: const BouncingScrollPhysics(),
+                                      padding: const EdgeInsets.only(
+                                        left: horizontalPadding - 8,
+                                        right: horizontalPadding - 8,
+                                      ),
+                                      itemCount: nearbyList.length,
+                                      itemBuilder: (context, index) {
+                                        return buildPGCard(
+                                          nearbyList[index],
+                                          favoriteIds,
+                                        );
+                                      },
+                                    ),
                             ),
 
                             const SizedBox(height: 95),

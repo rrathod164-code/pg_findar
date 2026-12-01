@@ -93,8 +93,8 @@ class _FilterBottomSheetState extends State<FilterBottomSheet> {
   void initState() {
     super.initState();
     _priceRange = RangeValues(
-      widget.initialCriteria.minPrice.clamp(1000, 20000),
-      widget.initialCriteria.maxPrice.clamp(1000, 20000),
+      widget.initialCriteria.minPrice.clamp(1000, 15000),
+      widget.initialCriteria.maxPrice.clamp(1000, 15000),
     );
     _selectedGender = widget.initialCriteria.gender;
     _selectedFacilities = Set<String>.from(widget.initialCriteria.facilities);

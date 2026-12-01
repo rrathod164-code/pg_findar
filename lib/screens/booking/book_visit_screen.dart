@@ -66,10 +66,20 @@ class _BookVisitScreenState extends State<BookVisitScreen> {
             r.roomNumber == widget.initialRoom!.roomNumber,
         orElse: () => widget.initialRoom!,
       );
-    } else {
+    } else if (_rooms.isNotEmpty) {
       _selectedRoom = _rooms.firstWhere(
         (r) => r.isAvailable,
         orElse: () => _rooms.first,
+      );
+    } else {
+      _selectedRoom = PGRoom(
+        id: 'none',
+        roomNumber: 'No Room',
+        floor: '-',
+        sharingType: 'Unavailable',
+        totalBeds: 0,
+        occupiedBeds: 0,
+        price: currentPg.price,
       );
     }
   }
@@ -298,6 +308,12 @@ class _BookVisitScreenState extends State<BookVisitScreen> {
                             : () {
                                 setState(() {
                                   _selectedRoom = room;
+                                  final maxBeds = room.availableBeds > 0
+                                      ? room.availableBeds
+                                      : 1;
+                                  if (_members > maxBeds) {
+                                    _members = maxBeds;
+                                  }
                                 });
                               },
                         child: AnimatedContainer(
@@ -540,14 +556,32 @@ class _BookVisitScreenState extends State<BookVisitScreen> {
 
                       GestureDetector(
                         onTap: () {
-                          setState(() => _members++);
+                          final maxBeds = _selectedRoom.availableBeds;
+                          if (_members < maxBeds) {
+                            setState(() => _members++);
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Only $maxBeds bed(s) available in ${_selectedRoom.roomNumber}.',
+                                ),
+                                duration: const Duration(seconds: 1),
+                              ),
+                            );
+                          }
                         },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
                             horizontal: 6,
                             vertical: 4,
                           ),
-                          child: Icon(Icons.add, color: Colors.black, size: 20),
+                          child: Icon(
+                            Icons.add,
+                            color: _members < _selectedRoom.availableBeds
+                                ? Colors.black
+                                : Colors.grey.shade400,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ],
@@ -664,21 +698,24 @@ class _BookVisitScreenState extends State<BookVisitScreen> {
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PaymentScreen(
-                            pg: widget.pg,
-                            totalAmount: totalPrice,
-                            duration: _selectedDuration,
-                            members: _members,
-                            selectedRoom: _selectedRoom,
-                            checkInDate: _checkInDate,
-                          ),
-                        ),
-                      );
-                    },
+                    onPressed: _selectedRoom.isFull
+                        ? null
+                        : () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => PaymentScreen(
+                                  pg: widget.pg,
+                                  totalAmount: totalPrice,
+                                  duration: _selectedDuration,
+                                  members: _members,
+                                  selectedRoom: _selectedRoom,
+                                  checkInDate: _checkInDate,
+                                  visitTime: _selectedVisitTime,
+                                ),
+                              ),
+                            );
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primaryGreen,
                       foregroundColor: Colors.white,
@@ -687,9 +724,11 @@ class _BookVisitScreenState extends State<BookVisitScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
-                      'Confirm Booking',
-                      style: TextStyle(
+                    child: Text(
+                      _selectedRoom.isFull
+                          ? 'No Beds Available'
+                          : 'Confirm Booking',
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),

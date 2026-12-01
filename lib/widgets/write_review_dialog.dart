@@ -63,6 +63,7 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
   late String _selectedPgId;
   late String _selectedPgName;
   late String _selectedLocation;
+  bool _isSubmitting = false;
 
   static const Color starOrange = AppColors.starAmber;
   static const Color tealDark = AppColors.primaryDark;
@@ -86,8 +87,8 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
     super.dispose();
   }
 
-  List<PGAccommodation> _getAvailablePGs() {
-    final list = List<PGAccommodation>.from(HomeScreen.samplePGs);
+  List<PGAccommodation> _mergePGs(List<PGAccommodation> source) {
+    final list = List<PGAccommodation>.from(source);
     if (!list.any((p) => p.id == _selectedPgId)) {
       list.insert(
         0,
@@ -108,6 +109,7 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
   }
 
   Future<void> _submitReview() async {
+    if (_isSubmitting) return;
     final text = _commentController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -119,10 +121,12 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
       return;
     }
 
+    setState(() => _isSubmitting = true);
+
     final review = UserReview(
       id: widget.existingReview?.id ??
           'rev_${DateTime.now().millisecondsSinceEpoch}',
-      bookingId: widget.bookingId,
+      bookingId: widget.bookingId ?? widget.existingReview?.bookingId,
       pgId: _selectedPgId,
       pgName: _selectedPgName,
       location: _selectedLocation,
@@ -133,25 +137,39 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
       userName: AuthService.instance.currentUser?.displayName ?? 'User',
     );
 
-    await DatabaseService.instance.submitReview(review);
-    if (!mounted) return;
-    Navigator.of(context).pop();
+    try {
+      await DatabaseService.instance.submitReview(review);
+      if (!mounted) return;
+      Navigator.of(context).pop();
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          widget.existingReview != null
-              ? 'Review updated successfully!'
-              : 'Thank you! Your review has been submitted.',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.existingReview != null
+                ? 'Review updated successfully!'
+                : 'Thank you! Your review has been submitted.',
+          ),
+          backgroundColor: submitGreen,
         ),
-        backgroundColor: submitGreen,
-      ),
-    );
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not submit review: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final availablePGs = _getAvailablePGs();
+    return StreamBuilder<List<PGAccommodation>>(
+      stream: DatabaseService.instance.streamApprovedProperties(),
+      builder: (context, pgSnap) {
+        final availablePGs = _mergePGs(pgSnap.data ?? const []);
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -358,7 +376,7 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
                   const SizedBox(width: 8),
 
                   ElevatedButton(
-                    onPressed: _submitReview,
+                    onPressed: _isSubmitting ? null : _submitReview,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: submitGreen,
                       foregroundColor: Colors.white,
@@ -371,9 +389,9 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
                         vertical: 12,
                       ),
                     ),
-                    child: const Text(
-                      'Submit Review',
-                      style: TextStyle(
+                    child: Text(
+                      _isSubmitting ? 'Saving...' : 'Submit Review',
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
                       ),
@@ -385,6 +403,8 @@ class _WriteReviewDialogState extends State<WriteReviewDialog> {
           ),
         ),
       ),
+    );
+      },
     );
   }
 }

@@ -1,6 +1,7 @@
 /// Sample PG accommodation images
 const List<String> pgSampleImages = [
   "assets/images/Comfert.png",
+
   "assets/images/GreenVally.png",
   "assets/images/metro.png",
   "assets/images/royal.png",

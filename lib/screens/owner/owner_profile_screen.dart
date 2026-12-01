@@ -14,6 +14,7 @@ class OwnerProfileScreen extends StatelessWidget {
     required String title,
     required String label,
     required String initialValue,
+    bool obscureText = false,
     required Future<void> Function(String value) onSave,
   }) {
     final controller = TextEditingController(text: initialValue);
@@ -24,6 +25,7 @@ class OwnerProfileScreen extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         content: TextField(
           controller: controller,
+          obscureText: obscureText,
           decoration: InputDecoration(
             labelText: label,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -42,14 +44,24 @@ class OwnerProfileScreen extends StatelessWidget {
             onPressed: () async {
               final val = controller.text.trim();
               if (val.isEmpty) return;
-              await onSave(val);
-              if (!ctx.mounted) return;
-              Navigator.pop(ctx);
-              if (context.mounted) {
+              try {
+                await onSave(val);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('$title updated successfully!'),
+                      backgroundColor: OwnerColors.primary,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('$title updated successfully!'),
-                    backgroundColor: OwnerColors.primary,
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: OwnerColors.error,
                   ),
                 );
               }
@@ -58,7 +70,7 @@ class OwnerProfileScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   @override
@@ -75,7 +87,10 @@ class OwnerProfileScreen extends StatelessWidget {
           final ownerName = profile?.name ?? 'Renisha Patel';
           final ownerEmail = profile?.email.isNotEmpty == true
               ? profile!.email
-              : 'renisha@pgfindar.com';
+              : 'owner@pgfindar.com';
+          final ownerPhone = profile?.phone.isNotEmpty == true
+              ? profile!.phone
+              : '+91 98765 43210';
           final businessName = profile?.businessName.isNotEmpty == true
               ? profile!.businessName
               : 'Renisha Stays & Residences';
@@ -231,6 +246,58 @@ class OwnerProfileScreen extends StatelessWidget {
                           initialValue: ownerName,
                           onSave: (val) =>
                               AuthService.instance.updateProfile(name: val),
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.phone_outlined,
+                        title: 'Phone Number',
+                        subtitle: ownerPhone,
+                        onTap: () => _showEditFieldDialog(
+                          context: context,
+                          title: 'Phone Number',
+                          label: 'Contact Number',
+                          initialValue: ownerPhone,
+                          onSave: (val) => AuthService.instance.updateProfile(
+                            name: ownerName,
+                            phone: val,
+                          ),
+                        ),
+                      ),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: OwnerColors.mintDivider,
+                      ),
+
+                      _buildMenuItem(
+                        context: context,
+                        icon: Icons.lock_outline_rounded,
+                        title: 'Change Password',
+                        subtitle: 'Minimum 8 characters',
+                        onTap: () => _showEditFieldDialog(
+                          context: context,
+                          title: 'Change Password',
+                          label: 'New Password',
+                          initialValue: '',
+                          obscureText: true,
+                          onSave: (val) async {
+                            if (val.length < 8) {
+                              throw Exception(
+                                'Password must be at least 8 characters.',
+                              );
+                            }
+                            await AuthService.instance.updateProfile(
+                              name: ownerName,
+                              newPassword: val,
+                            );
+                          },
                         ),
                       ),
                       const Divider(
