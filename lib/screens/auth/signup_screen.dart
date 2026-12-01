@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pg_findar/resources/theme.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
@@ -378,6 +379,17 @@ class _SignUpPageState extends State<SignUpPage> {
                         hintText: AppPlaceholders.phoneHint,
                         prefixIcon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        validator: (value) {
+                          final v = value?.trim() ?? '';
+                          if (v.isNotEmpty && v.length != 10) {
+                            return 'Enter a valid 10-digit mobile number';
+                          }
+                          return null;
+                        },
                       ),
 
                       const SizedBox(height: 14),
@@ -556,6 +568,7 @@ class _SignUpPageState extends State<SignUpPage> {
     TextCapitalization textCapitalization = TextCapitalization.none,
     bool obscureText = false,
     VoidCallback? onToggleObscure,
+    List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
   }) {
     final noBorder = OutlineInputBorder(
@@ -590,6 +603,7 @@ class _SignUpPageState extends State<SignUpPage> {
             keyboardType: keyboardType,
             textCapitalization: textCapitalization,
             obscureText: obscureText,
+            inputFormatters: inputFormatters,
             validator: validator,
             decoration: InputDecoration(
               filled: true,

@@ -4,6 +4,7 @@ import 'package:pg_findar/screens/user/user_home_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/pg_image_picker_field.dart';
 import 'package:pg_findar/widgets/stream_error_view.dart';
 
 /// Admin Properties / Pgs Tab
@@ -400,9 +401,7 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
     final priceController = TextEditingController(
       text: pgToEdit != null ? pgToEdit.price.toInt().toString() : '',
     );
-    final imageController = TextEditingController(
-      text: pgToEdit?.imageUrl ?? AppPlaceholders.defaultPgImage,
-    );
+    String selectedImageUrl = pgToEdit?.imageUrl ?? '';
     final descriptionController =
         TextEditingController(text: pgToEdit?.description ?? '');
     const allowedCategories = ['Boys PG', 'Girls PG', 'Hostels', 'Flats'];
@@ -513,11 +512,11 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: imageController,
-                      decoration: const InputDecoration(
-                        labelText: 'Image URL / Asset Path',
-                      ),
+                    PgImagePickerField(
+                      imageUrl: selectedImageUrl,
+                      onImageSelected: (url) {
+                        setSheetState(() => selectedImageUrl = url);
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -580,9 +579,9 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
                                 : (selectedCategory.contains('Boy')
                                       ? 'Boys'
                                       : 'Both'),
-                            imageUrl: imageController.text.trim().isEmpty
+                            imageUrl: selectedImageUrl.trim().isEmpty
                                 ? AppPlaceholders.defaultPgImage
-                                : imageController.text.trim(),
+                                : selectedImageUrl.trim(),
                             hasWifi: hasWifi,
                             hasAC: hasAC,
                             hasFood: hasFood,
@@ -656,7 +655,6 @@ class _AdminPropertiesTabState extends State<AdminPropertiesTab> {
       locationController.dispose();
       cityController.dispose();
       priceController.dispose();
-      imageController.dispose();
       descriptionController.dispose();
     });
   }

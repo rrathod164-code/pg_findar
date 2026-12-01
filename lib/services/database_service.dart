@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/foundation.dart';
 import '../models/app_user.dart';
 import '../screens/user/user_booking_screen.dart';
 import '../screens/user/user_home_screen.dart';
@@ -22,96 +21,8 @@ class DatabaseService {
   CollectionReference<Map<String, dynamic>> get _usersRef =>
       _db.collection('users');
 
-  bool _seeded = false;
-
-  /// Seeds sample properties, bookings, reviews, and sample users into Firestore
-  /// once when the database is initially empty.
-  Future<void> seedInitialDataIfEmpty() async {
-    if (!FirebaseService.isInitialized ||
-        AuthService.instance.currentUser == null ||
-        _seeded) {
-      return;
-    }
-    try {
-      await _seedIfEmpty<PGAccommodation>(
-        ref: _propertiesRef,
-        items: HomeScreen.samplePGs,
-        idOf: (pg) => pg.id,
-        toMap: (pg) => pg.toMap(),
-      );
-      await _seedIfEmpty<PGBooking>(
-        ref: _bookingsRef,
-        items: BookingScreen.staticBookings,
-        idOf: (b) => b.id,
-        toMap: (b) => b.toMap(),
-      );
-      await _seedIfEmpty<UserReview>(
-        ref: _reviewsRef,
-        items: MyReviewsScreen.sampleReviews,
-        idOf: (r) => r.id,
-        toMap: (r) => r.toMap(),
-      );
-
-      final demoUsers = [
-        AppUser(
-          uid: 'sample_u1',
-          name: 'Aarav Sharma',
-          email: 'aarav@example.com',
-          phone: '+91 98765 11111',
-          role: 'user',
-          status: 'Active',
-          createdAt: DateTime.now().subtract(const Duration(days: 30)),
-        ),
-        AppUser(
-          uid: 'sample_u2',
-          name: 'Neha Verma',
-          email: 'neha@example.com',
-          phone: '+91 98765 22222',
-          role: 'user',
-          status: 'Active',
-          createdAt: DateTime.now().subtract(const Duration(days: 20)),
-        ),
-        AppUser(
-          uid: 'sample_u3',
-          name: 'Priya Patel',
-          email: 'priya@example.com',
-          phone: '+91 98765 33333',
-          role: 'owner',
-          status: 'Active',
-          businessName: 'Sunshine Residences',
-          createdAt: DateTime.now().subtract(const Duration(days: 15)),
-        ),
-      ];
-      await _seedIfEmpty<AppUser>(
-        ref: _usersRef,
-        items: demoUsers,
-        idOf: (u) => u.uid,
-        toMap: (u) => u.toMap(),
-        checkLimit: 2,
-        merge: true,
-      );
-      _seeded = true;
-    } catch (e) {
-      debugPrint('Database seeding skipped or failed: $e');
-    }
-  }
-
-  Future<void> _seedIfEmpty<T>({
-    required CollectionReference<Map<String, dynamic>> ref,
-    required List<T> items,
-    required String Function(T) idOf,
-    required Map<String, dynamic> Function(T) toMap,
-    int checkLimit = 1,
-    bool merge = false,
-  }) async {
-    final snap = await ref.limit(checkLimit).get();
-    if (snap.docs.length >= checkLimit) return;
-    final batch = _db.batch();
-    for (final item in items) {
-      batch.set(ref.doc(idOf(item)), toMap(item), SetOptions(merge: merge));
-    }
-    await batch.commit();
-  }
+  /// Dummy data seeding is disabled so only real database records are shown.
+  Future<void> seedInitialDataIfEmpty() async {}
 
   // ===========================================================================
   // PROPERTIES CRUD

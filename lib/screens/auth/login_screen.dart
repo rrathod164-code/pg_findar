@@ -116,7 +116,9 @@ class _LoginPageState extends State<LoginPage> {
   void _showFeatureNotImplemented(String featureName) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$featureName is not implemented in this demo.'),
+        content: Text(
+          '$featureName is not configured yet. Please sign in with Email & Password.',
+        ),
         backgroundColor: const Color(0xFF0C1B2A),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),

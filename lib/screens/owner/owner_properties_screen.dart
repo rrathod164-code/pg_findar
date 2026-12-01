@@ -4,6 +4,7 @@ import 'package:pg_findar/screens/user/user_home_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/pg_image_picker_field.dart';
 import 'package:pg_findar/widgets/stream_error_view.dart';
 
 class OwnerPropertiesScreen extends StatefulWidget {
@@ -40,9 +41,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     final priceController = TextEditingController(
       text: pgToEdit != null ? pgToEdit.price.toInt().toString() : '6500',
     );
-    final imageController = TextEditingController(
-      text: pgToEdit?.imageUrl ?? AppPlaceholders.networkPgFallback,
-    );
+    String selectedImageUrl = pgToEdit?.imageUrl ?? '';
     final descriptionController =
         TextEditingController(text: pgToEdit?.description ?? '');
     const allowedCategories = ['Boys PG', 'Girls PG', 'Hostels', 'Flats'];
@@ -59,6 +58,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
     bool hasTV = pgToEdit?.hasTV ?? false;
     bool hasFridge = pgToEdit?.hasFridge ?? false;
     bool hasGeyser = pgToEdit?.hasGeyser ?? true;
+    bool isSaving = false;
+    String? inlineError;
+    final messenger = ScaffoldMessenger.of(context);
 
     showModalBottomSheet(
       context: context,
@@ -67,9 +69,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
+          builder: (modalContext, setModalState) {
             return Padding(
               padding: EdgeInsets.only(
                 bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -95,7 +97,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                         ),
                         IconButton(
                           icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: isSaving
+                              ? null
+                              : () => Navigator.pop(sheetContext),
                         ),
                       ],
                     ),
@@ -171,11 +175,11 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    TextField(
-                      controller: imageController,
-                      decoration: _sheetFieldDecoration(
-                        'Image URL / Asset Path',
-                      ),
+                    PgImagePickerField(
+                      imageUrl: selectedImageUrl,
+                      onImageSelected: (url) {
+                        setModalState(() => selectedImageUrl = url);
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -217,7 +221,26 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+                    if (inlineError != null) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: OwnerColors.errorBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          inlineError!,
+                          style: const TextStyle(
+                            color: OwnerColors.error,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     SizedBox(
                       width: double.infinity,
                       height: 50,
@@ -229,128 +252,166 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: () async {
-                          if (nameController.text.trim().isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Please enter property name'),
-                              ),
-                            );
-                            return;
-                          }
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                if (nameController.text.trim().isEmpty) {
+                                  setModalState(() {
+                                    inlineError = 'Please enter property name';
+                                  });
+                                  return;
+                                }
 
-                          final pgPrice =
-                              double.tryParse(priceController.text) ?? 6500;
-                          final currentUid = AuthService.instance.currentUid;
-                          final ownerId = pgToEdit?.organizerId ??
-                              (currentUid.isNotEmpty
-                                  ? currentUid
-                                  : 'organizer13');
-                          final ownerName = pgToEdit?.ownerName ??
-                              AuthService.instance.currentUser?.displayName ??
-                              'Renisha Patel';
+                                final pgPrice =
+                                    double.tryParse(
+                                      priceController.text.trim(),
+                                    ) ??
+                                    0;
+                                if (pgPrice <= 0) {
+                                  setModalState(() {
+                                    inlineError =
+                                        'Please enter a valid monthly rent';
+                                  });
+                                  return;
+                                }
 
-                          final property = PGAccommodation(
-                            id: pgToEdit?.id ??
-                                DateTime.now().millisecondsSinceEpoch
-                                    .toString(),
-                            name: nameController.text.trim(),
-                            location: locationController.text.trim().isEmpty
-                                ? 'Kalawad Road, Rajkot'
-                                : locationController.text.trim(),
-                            city: cityController.text.trim().isEmpty
-                                ? 'Rajkot'
-                                : cityController.text.trim(),
-                            price: pgPrice,
-                            rating: pgToEdit?.rating ?? 4.9,
-                            category: selectedCategory,
-                            gender: selectedGender,
-                            imageUrl: imageController.text.trim().isEmpty
-                                ? AppPlaceholders.defaultPgImage
-                                : imageController.text.trim(),
-                            hasWifi: hasWifi,
-                            hasAC: hasAC,
-                            hasFood: hasFood,
-                            hasParking: hasParking,
-                            hasLaundry: hasLaundry,
-                            hasTV: hasTV,
-                            hasFridge: hasFridge,
-                            hasGeyser: hasGeyser,
-                            isPopular: pgToEdit?.isPopular ?? true,
-                            isNearby: pgToEdit?.isNearby ?? false,
-                            organizerId: ownerId,
-                            ownerName: ownerName,
-                            ownerPhone:
-                                pgToEdit?.ownerPhone ?? '+91 98765 43210',
-                            status: pgToEdit?.status ?? 'Pending',
-                            description: descriptionController.text.trim(),
-                            rooms: pgToEdit?.rooms ??
-                                [
-                                  PGRoom(
-                                    id: 'r101_${DateTime.now().millisecondsSinceEpoch}',
-                                    roomNumber: 'Room 101',
-                                    floor: '1st Floor',
-                                    sharingType: 'Single Sharing',
-                                    totalBeds: 1,
-                                    price: pgPrice + 1000,
-                                    amenities: const [
-                                      'Attached Bath',
-                                      'Wi-Fi',
-                                      'AC',
-                                    ],
-                                  ),
-                                  PGRoom(
-                                    id: 'r102_${DateTime.now().millisecondsSinceEpoch}',
-                                    roomNumber: 'Room 102',
-                                    floor: '1st Floor',
-                                    sharingType: 'Double Sharing',
-                                    totalBeds: 2,
-                                    price: pgPrice,
-                                    amenities: const ['Attached Bath', 'Wi-Fi'],
-                                  ),
-                                ],
-                          );
+                                setModalState(() {
+                                  isSaving = true;
+                                  inlineError = null;
+                                });
 
-                          try {
-                            if (isEditing) {
-                              await DatabaseService.instance
-                                  .updateProperty(property);
-                            } else {
-                              await DatabaseService.instance
-                                  .addProperty(property);
-                            }
-                            if (!context.mounted) return;
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  isEditing
-                                      ? '${property.name} updated!'
-                                      : '${property.name} submitted for approval!',
+                                final currentUid =
+                                    AuthService.instance.currentUid;
+                                final ownerId = pgToEdit?.organizerId ??
+                                    (currentUid.isNotEmpty
+                                        ? currentUid
+                                        : 'organizer13');
+                                final ownerName = pgToEdit?.ownerName ??
+                                    AuthService
+                                        .instance
+                                        .currentUser
+                                        ?.displayName ??
+                                    'Renisha Patel';
+
+                                final property = PGAccommodation(
+                                  id: pgToEdit?.id ??
+                                      DateTime.now().millisecondsSinceEpoch
+                                          .toString(),
+                                  name: nameController.text.trim(),
+                                  location: locationController.text
+                                          .trim()
+                                          .isEmpty
+                                      ? 'Kalawad Road, Rajkot'
+                                      : locationController.text.trim(),
+                                  city: cityController.text.trim().isEmpty
+                                      ? 'Rajkot'
+                                      : cityController.text.trim(),
+                                  price: pgPrice,
+                                  rating: pgToEdit?.rating ?? 4.9,
+                                  category: selectedCategory,
+                                  gender: selectedGender,
+                                  imageUrl: selectedImageUrl.trim().isEmpty
+                                      ? AppPlaceholders.defaultPgImage
+                                      : selectedImageUrl.trim(),
+                                  hasWifi: hasWifi,
+                                  hasAC: hasAC,
+                                  hasFood: hasFood,
+                                  hasParking: hasParking,
+                                  hasLaundry: hasLaundry,
+                                  hasTV: hasTV,
+                                  hasFridge: hasFridge,
+                                  hasGeyser: hasGeyser,
+                                  isPopular: pgToEdit?.isPopular ?? true,
+                                  isNearby: pgToEdit?.isNearby ?? false,
+                                  organizerId: ownerId,
+                                  ownerName: ownerName,
+                                  ownerPhone:
+                                      pgToEdit?.ownerPhone ?? '+91 98765 43210',
+                                  status: pgToEdit?.status ?? 'Pending',
+                                  description:
+                                      descriptionController.text.trim(),
+                                  rooms: pgToEdit?.rooms ??
+                                      [
+                                        PGRoom(
+                                          id: 'r101_${DateTime.now().millisecondsSinceEpoch}',
+                                          roomNumber: 'Room 101',
+                                          floor: '1st Floor',
+                                          sharingType: 'Single Sharing',
+                                          totalBeds: 1,
+                                          price: pgPrice + 1000,
+                                          amenities: const [
+                                            'Attached Bath',
+                                            'Wi-Fi',
+                                            'AC',
+                                          ],
+                                        ),
+                                        PGRoom(
+                                          id: 'r102_${DateTime.now().millisecondsSinceEpoch}',
+                                          roomNumber: 'Room 102',
+                                          floor: '1st Floor',
+                                          sharingType: 'Double Sharing',
+                                          totalBeds: 2,
+                                          price: pgPrice,
+                                          amenities: const [
+                                            'Attached Bath',
+                                            'Wi-Fi',
+                                          ],
+                                        ),
+                                      ],
+                                );
+
+                                try {
+                                  if (isEditing) {
+                                    await DatabaseService.instance
+                                        .updateProperty(property);
+                                  } else {
+                                    await DatabaseService.instance.addProperty(
+                                      property,
+                                    );
+                                  }
+                                  if (sheetContext.mounted) {
+                                    Navigator.pop(sheetContext);
+                                  }
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        isEditing
+                                            ? '${property.name} updated!'
+                                            : '${property.name} submitted for approval!',
+                                      ),
+                                      backgroundColor: OwnerColors.primary,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                } catch (e) {
+                                  debugPrint('Failed to save property: $e');
+                                  if (modalContext.mounted) {
+                                    setModalState(() {
+                                      isSaving = false;
+                                      inlineError =
+                                          'Failed to save property: $e';
+                                    });
+                                  }
+                                }
+                              },
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
                                 ),
-                                backgroundColor: OwnerColors.primary,
-                                behavior: SnackBarBehavior.floating,
+                              )
+                            : Text(
+                                isEditing
+                                    ? 'Update Property'
+                                    : 'Save & Publish Property',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            );
-                          } catch (e) {
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Failed to save property: $e'),
-                                backgroundColor: OwnerColors.error,
-                              ),
-                            );
-                          }
-                        },
-                        child: Text(
-                          isEditing
-                              ? 'Update Property'
-                              : 'Save & Publish Property',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -366,7 +427,6 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       locationController.dispose();
       cityController.dispose();
       priceController.dispose();
-      imageController.dispose();
       descriptionController.dispose();
     });
   }

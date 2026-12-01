@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pg_findar/resources/theme.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/dashboard_background.dart';
@@ -72,6 +73,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (newEmail.isEmpty) {
       _showToast('Please enter your email');
+      return;
+    }
+
+    if (newPhone.isNotEmpty && newPhone.length != 10) {
+      _showToast('Please enter a valid 10-digit mobile number');
       return;
     }
 
@@ -213,6 +219,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         hintText: AppPlaceholders.phoneHint,
                         icon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
                       ),
 
                       const SizedBox(height: 20),
@@ -323,6 +333,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required IconData icon,
     bool isObscure = false,
     TextInputType? keyboardType,
+    List<TextInputFormatter>? inputFormatters,
     Widget? suffixIcon,
   }) {
     return Container(
@@ -341,6 +352,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         controller: controller,
         obscureText: isObscure,
         keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
         style: const TextStyle(
           fontSize: 15,
           color: Colors.black87,
