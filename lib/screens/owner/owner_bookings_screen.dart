@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/owner_theme.dart';
 import 'package:pg_findar/screens/user/user_booking_screen.dart';
 import 'package:pg_findar/services/database_service.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 class OwnerBookingsScreen extends StatefulWidget {
   const OwnerBookingsScreen({super.key});
@@ -48,6 +49,8 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                     _buildFilterChip('Confirmed'),
                     const SizedBox(width: 8),
                     _buildFilterChip('Completed'),
+                    const SizedBox(width: 8),
+                    _buildFilterChip('Cancelled'),
                   ],
                 ),
               ),
@@ -57,6 +60,12 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
               child: StreamBuilder<List<PGBooking>>(
                 stream: DatabaseService.instance.streamOwnerBookings(),
                 builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return StreamErrorView(
+                      error: snapshot.error,
+                      title: 'Could not load booking requests',
+                    );
+                  }
                   if (snapshot.connectionState == ConnectionState.waiting &&
                       !snapshot.hasData) {
                     return const Center(
@@ -84,6 +93,10 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                     filtered = bookings
                         .where((b) => b.status.toLowerCase() == 'completed')
                         .toList();
+                  } else if (_selectedFilter == 'Cancelled') {
+                    filtered = bookings
+                        .where((b) => b.status.toLowerCase() == 'cancelled')
+                        .toList();
                   }
 
                   if (filtered.isEmpty) {
@@ -105,8 +118,10 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                         const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final booking = filtered[index];
-                      final isPending =
-                          booking.status.toLowerCase() == 'pending';
+                      final stLower = booking.status.toLowerCase();
+                      final isPending = stLower == 'pending';
+                      final isConfirmed =
+                          stLower == 'confirmed' || stLower == 'approved';
 
                       return Container(
                         padding: const EdgeInsets.all(16),
@@ -248,22 +263,12 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                                           ),
                                         ),
                                       ),
-                                      onPressed: () async {
-                                        await DatabaseService.instance
-                                            .updateBookingStatus(
-                                              booking.id,
-                                              'Cancelled',
-                                            );
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Request declined'),
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      },
+                                      onPressed: () => _updateStatus(
+                                        context,
+                                        booking.id,
+                                        'Cancelled',
+                                        'Request declined',
+                                      ),
                                       child: const Text('Decline'),
                                     ),
                                   ),
@@ -279,25 +284,62 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
                                           ),
                                         ),
                                       ),
-                                      onPressed: () async {
-                                        await DatabaseService.instance
-                                            .updateBookingStatus(
-                                              booking.id,
-                                              'Confirmed',
-                                            );
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Request approved!'),
-                                            backgroundColor:
-                                                OwnerColors.primary,
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      },
+                                      onPressed: () => _updateStatus(
+                                        context,
+                                        booking.id,
+                                        'Confirmed',
+                                        'Request approved!',
+                                      ),
                                       child: const Text('Approve'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else if (isConfirmed) ...[
+                              const SizedBox(height: 14),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: OwnerColors.error,
+                                        side: const BorderSide(
+                                          color: OwnerColors.errorBorder,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: () => _updateStatus(
+                                        context,
+                                        booking.id,
+                                        'Cancelled',
+                                        'Booking cancelled',
+                                      ),
+                                      child: const Text('Cancel'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: OwnerColors.primary,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                      ),
+                                      onPressed: () => _updateStatus(
+                                        context,
+                                        booking.id,
+                                        'Completed',
+                                        'Marked as completed!',
+                                      ),
+                                      child: const Text('Mark Completed'),
                                     ),
                                   ),
                                 ],
@@ -315,6 +357,34 @@ class _OwnerBookingsScreenState extends State<OwnerBookingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _updateStatus(
+    BuildContext context,
+    String bookingId,
+    String status,
+    String message,
+  ) async {
+    try {
+      await DatabaseService.instance.updateBookingStatus(bookingId, status);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor:
+              status == 'Cancelled' ? OwnerColors.error : OwnerColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Update failed: $e'),
+          backgroundColor: OwnerColors.error,
+        ),
+      );
+    }
   }
 
   Widget _buildFilterChip(String label) {

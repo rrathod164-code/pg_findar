@@ -4,6 +4,7 @@ import 'package:pg_findar/screens/user/user_home_screen.dart';
 import 'package:pg_findar/services/auth_service.dart';
 import 'package:pg_findar/services/database_service.dart';
 import 'package:pg_findar/widgets/app_image.dart';
+import 'package:pg_findar/widgets/stream_error_view.dart';
 
 class OwnerPropertiesScreen extends StatefulWidget {
   const OwnerPropertiesScreen({super.key});
@@ -13,24 +14,51 @@ class OwnerPropertiesScreen extends StatefulWidget {
 }
 
 class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
-  void _showAddPropertyDialog(BuildContext context) {
-    final nameController = TextEditingController();
-    final locationController = TextEditingController();
-    final cityController = TextEditingController(text: 'Rajkot');
-    final priceController = TextEditingController(text: '6500');
-    final imageController = TextEditingController(
-      text: AppPlaceholders.networkPgFallback,
+  InputDecoration _sheetFieldDecoration(String label, {String? hintText}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hintText,
+      filled: true,
+      fillColor: OwnerColors.inputFill,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
     );
-    String selectedCategory = 'Boys PG';
-    String selectedGender = 'Boys';
-    bool hasWifi = true;
-    bool hasAC = true;
-    bool hasFood = true;
-    bool hasParking = true;
-    bool hasLaundry = true;
-    bool hasTV = false;
-    bool hasFridge = false;
-    bool hasGeyser = true;
+  }
+
+  void _showAddPropertyDialog(
+    BuildContext context, [
+    PGAccommodation? pgToEdit,
+  ]) {
+    final isEditing = pgToEdit != null;
+    final nameController = TextEditingController(text: pgToEdit?.name ?? '');
+    final locationController =
+        TextEditingController(text: pgToEdit?.location ?? '');
+    final cityController =
+        TextEditingController(text: pgToEdit?.city ?? 'Rajkot');
+    final priceController = TextEditingController(
+      text: pgToEdit != null ? pgToEdit.price.toInt().toString() : '6500',
+    );
+    final imageController = TextEditingController(
+      text: pgToEdit?.imageUrl ?? AppPlaceholders.networkPgFallback,
+    );
+    final descriptionController =
+        TextEditingController(text: pgToEdit?.description ?? '');
+    const allowedCategories = ['Boys PG', 'Girls PG', 'Hostels', 'Flats'];
+    String selectedCategory =
+        allowedCategories.contains(pgToEdit?.category)
+            ? pgToEdit!.category
+            : 'Boys PG';
+    String selectedGender = pgToEdit?.gender ?? 'Boys';
+    bool hasWifi = pgToEdit?.hasWifi ?? true;
+    bool hasAC = pgToEdit?.hasAC ?? true;
+    bool hasFood = pgToEdit?.hasFood ?? true;
+    bool hasParking = pgToEdit?.hasParking ?? true;
+    bool hasLaundry = pgToEdit?.hasLaundry ?? true;
+    bool hasTV = pgToEdit?.hasTV ?? false;
+    bool hasFridge = pgToEdit?.hasFridge ?? false;
+    bool hasGeyser = pgToEdit?.hasGeyser ?? true;
 
     showModalBottomSheet(
       context: context,
@@ -57,9 +85,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Add New Property',
-                          style: TextStyle(
+                        Text(
+                          isEditing ? 'Edit Property' : 'Add New Property',
+                          style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
                             color: OwnerColors.textDark,
@@ -74,15 +102,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Property / PG Name',
+                      decoration: _sheetFieldDecoration(
+                        'Property / PG Name',
                         hintText: AppPlaceholders.pgNameHint,
-                        filled: true,
-                        fillColor: OwnerColors.inputFill,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -92,15 +114,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           flex: 2,
                           child: TextField(
                             controller: locationController,
-                            decoration: InputDecoration(
-                              labelText: 'Location / Area',
+                            decoration: _sheetFieldDecoration(
+                              'Location / Area',
                               hintText: AppPlaceholders.pgLocationHint,
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
                             ),
                           ),
                         ),
@@ -109,15 +125,7 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           flex: 1,
                           child: TextField(
                             controller: cityController,
-                            decoration: InputDecoration(
-                              labelText: 'City',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
+                            decoration: _sheetFieldDecoration('City'),
                           ),
                         ),
                       ],
@@ -129,15 +137,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           child: TextField(
                             controller: priceController,
                             keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Monthly Rent (₹)',
+                            decoration: _sheetFieldDecoration(
+                              'Monthly Rent (₹)',
                               hintText: AppPlaceholders.monthlyRentHint,
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
                             ),
                           ),
                         ),
@@ -145,50 +147,44 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedCategory,
-                            decoration: InputDecoration(
-                              labelText: 'Category',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'Boys PG',
-                                child: Text('Boys PG'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Girls PG',
-                                child: Text('Girls PG'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Hostels',
-                                child: Text('Hostels'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Flats',
-                                child: Text('Flats'),
-                              ),
-                            ],
+                            decoration: _sheetFieldDecoration('Category'),
+                            items: allowedCategories
+                                .map(
+                                  (cat) => DropdownMenuItem(
+                                    value: cat,
+                                    child: Text(cat),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (val) {
                               if (val != null) {
                                 setModalState(() {
                                   selectedCategory = val;
-                                  if (val == 'Boys PG') selectedGender = 'Boys';
-                                  if (val == 'Girls PG') {
-                                    selectedGender = 'Girls';
-                                  }
-                                  if (val == 'Hostels' || val == 'Flats') {
-                                    selectedGender = 'Both';
-                                  }
+                                  selectedGender = val == 'Boys PG'
+                                      ? 'Boys'
+                                      : (val == 'Girls PG' ? 'Girls' : 'Both');
                                 });
                               }
                             },
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: imageController,
+                      decoration: _sheetFieldDecoration(
+                        'Image URL / Asset Path',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 2,
+                      decoration: _sheetFieldDecoration(
+                        'About / Description',
+                        hintText: AppPlaceholders.pgDescriptionHint,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     const Text(
@@ -204,50 +200,21 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                       spacing: 8,
                       runSpacing: 6,
                       children: [
-                        FilterChip(
-                          label: const Text('Wifi'),
-                          selected: hasWifi,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) => setModalState(() => hasWifi = v),
-                        ),
-                        FilterChip(
-                          label: const Text('AC'),
-                          selected: hasAC,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) => setModalState(() => hasAC = v),
-                        ),
-                        FilterChip(
-                          label: const Text('Food'),
-                          selected: hasFood,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) => setModalState(() => hasFood = v),
-                        ),
-                        FilterChip(
-                          label: const Text('Parking'),
-                          selected: hasParking,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) =>
-                              setModalState(() => hasParking = v),
-                        ),
-                        FilterChip(
-                          label: const Text('Laundry'),
-                          selected: hasLaundry,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) =>
-                              setModalState(() => hasLaundry = v),
-                        ),
-                        FilterChip(
-                          label: const Text('Geyser'),
-                          selected: hasGeyser,
-                          selectedColor: OwnerColors.mintLight,
-                          checkmarkColor: OwnerColors.primary,
-                          onSelected: (v) => setModalState(() => hasGeyser = v),
-                        ),
+                        for (final entry in <(String, bool, ValueChanged<bool>)>[
+                          ('Wifi', hasWifi, (v) => hasWifi = v),
+                          ('AC', hasAC, (v) => hasAC = v),
+                          ('Food', hasFood, (v) => hasFood = v),
+                          ('Parking', hasParking, (v) => hasParking = v),
+                          ('Laundry', hasLaundry, (v) => hasLaundry = v),
+                          ('Geyser', hasGeyser, (v) => hasGeyser = v),
+                        ])
+                          FilterChip(
+                            label: Text(entry.$1),
+                            selected: entry.$2,
+                            selectedColor: OwnerColors.mintLight,
+                            checkmarkColor: OwnerColors.primary,
+                            onSelected: (v) => setModalState(() => entry.$3(v)),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 20),
@@ -275,16 +242,18 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           final pgPrice =
                               double.tryParse(priceController.text) ?? 6500;
                           final currentUid = AuthService.instance.currentUid;
-                          final ownerId = currentUid.isNotEmpty
-                              ? currentUid
-                              : 'organizer13';
-                          final ownerName =
+                          final ownerId = pgToEdit?.organizerId ??
+                              (currentUid.isNotEmpty
+                                  ? currentUid
+                                  : 'organizer13');
+                          final ownerName = pgToEdit?.ownerName ??
                               AuthService.instance.currentUser?.displayName ??
-                                  'Renisha Patel';
+                              'Renisha Patel';
 
-                          final newPG = PGAccommodation(
-                            id: DateTime.now().millisecondsSinceEpoch
-                                .toString(),
+                          final property = PGAccommodation(
+                            id: pgToEdit?.id ??
+                                DateTime.now().millisecondsSinceEpoch
+                                    .toString(),
                             name: nameController.text.trim(),
                             location: locationController.text.trim().isEmpty
                                 ? 'Kalawad Road, Rajkot'
@@ -293,10 +262,12 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                                 ? 'Rajkot'
                                 : cityController.text.trim(),
                             price: pgPrice,
-                            rating: 4.9,
+                            rating: pgToEdit?.rating ?? 4.9,
                             category: selectedCategory,
                             gender: selectedGender,
-                            imageUrl: imageController.text.trim(),
+                            imageUrl: imageController.text.trim().isEmpty
+                                ? AppPlaceholders.defaultPgImage
+                                : imageController.text.trim(),
                             hasWifi: hasWifi,
                             hasAC: hasAC,
                             hasFood: hasFood,
@@ -305,52 +276,77 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             hasTV: hasTV,
                             hasFridge: hasFridge,
                             hasGeyser: hasGeyser,
-                            isPopular: true,
+                            isPopular: pgToEdit?.isPopular ?? true,
+                            isNearby: pgToEdit?.isNearby ?? false,
                             organizerId: ownerId,
                             ownerName: ownerName,
-                            status: 'Active',
-                            rooms: [
-                              PGRoom(
-                                id: 'r101_${DateTime.now().millisecondsSinceEpoch}',
-                                roomNumber: 'Room 101',
-                                floor: '1st Floor',
-                                sharingType: 'Single Sharing',
-                                totalBeds: 1,
-                                price: pgPrice + 1000,
-                                amenities: const [
-                                  'Attached Bath',
-                                  'Wi-Fi',
-                                  'AC',
+                            ownerPhone:
+                                pgToEdit?.ownerPhone ?? '+91 98765 43210',
+                            status: pgToEdit?.status ?? 'Pending',
+                            description: descriptionController.text.trim(),
+                            rooms: pgToEdit?.rooms ??
+                                [
+                                  PGRoom(
+                                    id: 'r101_${DateTime.now().millisecondsSinceEpoch}',
+                                    roomNumber: 'Room 101',
+                                    floor: '1st Floor',
+                                    sharingType: 'Single Sharing',
+                                    totalBeds: 1,
+                                    price: pgPrice + 1000,
+                                    amenities: const [
+                                      'Attached Bath',
+                                      'Wi-Fi',
+                                      'AC',
+                                    ],
+                                  ),
+                                  PGRoom(
+                                    id: 'r102_${DateTime.now().millisecondsSinceEpoch}',
+                                    roomNumber: 'Room 102',
+                                    floor: '1st Floor',
+                                    sharingType: 'Double Sharing',
+                                    totalBeds: 2,
+                                    price: pgPrice,
+                                    amenities: const ['Attached Bath', 'Wi-Fi'],
+                                  ),
                                 ],
-                              ),
-                              PGRoom(
-                                id: 'r102_${DateTime.now().millisecondsSinceEpoch}',
-                                roomNumber: 'Room 102',
-                                floor: '1st Floor',
-                                sharingType: 'Double Sharing',
-                                totalBeds: 2,
-                                price: pgPrice,
-                                amenities: const ['Attached Bath', 'Wi-Fi'],
-                              ),
-                            ],
                           );
 
-                          await DatabaseService.instance.addProperty(newPG);
-                          if (!context.mounted) return;
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${newPG.name} has been added & saved!',
+                          try {
+                            if (isEditing) {
+                              await DatabaseService.instance
+                                  .updateProperty(property);
+                            } else {
+                              await DatabaseService.instance
+                                  .addProperty(property);
+                            }
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  isEditing
+                                      ? '${property.name} updated!'
+                                      : '${property.name} submitted for approval!',
+                                ),
+                                backgroundColor: OwnerColors.primary,
+                                behavior: SnackBarBehavior.floating,
                               ),
-                              backgroundColor: OwnerColors.primary,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Failed to save property: $e'),
+                                backgroundColor: OwnerColors.error,
+                              ),
+                            );
+                          }
                         },
-                        child: const Text(
-                          'Save & Publish Property',
-                          style: TextStyle(
+                        child: Text(
+                          isEditing
+                              ? 'Update Property'
+                              : 'Save & Publish Property',
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),
@@ -365,7 +361,14 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      locationController.dispose();
+      cityController.dispose();
+      priceController.dispose();
+      imageController.dispose();
+      descriptionController.dispose();
+    });
   }
 
   void _confirmDeleteProperty(BuildContext context, PGAccommodation pg) {
@@ -400,15 +403,26 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 ),
               ),
               onPressed: () async {
-                await DatabaseService.instance.deleteProperty(pg.id);
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('${pg.name} was removed.'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                try {
+                  await DatabaseService.instance.deleteProperty(pg.id);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${pg.name} was removed.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not remove property: $e'),
+                      backgroundColor: OwnerColors.error,
+                    ),
+                  );
+                }
               },
               child: const Text('Remove'),
             ),
@@ -457,18 +471,29 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                 final updatedRooms = pg.roomsList
                     .where((r) => r.id != room.id)
                     .toList();
-                await DatabaseService.instance.updatePropertyRooms(
-                  pg.id,
-                  updatedRooms,
-                );
-                if (!context.mounted) return;
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('${room.roomNumber} was removed.'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
+                try {
+                  await DatabaseService.instance.updatePropertyRooms(
+                    pg.id,
+                    updatedRooms,
+                  );
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${room.roomNumber} was removed.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                } catch (e) {
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Could not remove room: $e'),
+                      backgroundColor: OwnerColors.error,
+                    ),
+                  );
+                }
               },
               child: const Text('Remove'),
             ),
@@ -494,8 +519,25 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
       text: roomToEdit != null ? roomToEdit.totalBeds.toString() : '2',
     );
 
-    String selectedFloor = roomToEdit?.floor ?? '1st Floor';
-    String selectedSharing = roomToEdit?.sharingType ?? 'Double Sharing';
+    const allowedFloors = [
+      'Ground Floor',
+      '1st Floor',
+      '2nd Floor',
+      '3rd Floor',
+      '4th Floor',
+    ];
+    const allowedSharing = [
+      'Single Sharing',
+      'Double Sharing',
+      'Triple Sharing',
+      'Four Sharing',
+    ];
+    String selectedFloor = allowedFloors.contains(roomToEdit?.floor)
+        ? roomToEdit!.floor
+        : '1st Floor';
+    String selectedSharing = allowedSharing.contains(roomToEdit?.sharingType)
+        ? roomToEdit!.sharingType
+        : 'Double Sharing';
     int occupiedBeds = roomToEdit?.occupiedBeds ?? 0;
 
     final availableAmenities = [
@@ -568,15 +610,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           flex: 3,
                           child: TextField(
                             controller: roomNumberController,
-                            decoration: InputDecoration(
-                              labelText: 'Room Number',
+                            decoration: _sheetFieldDecoration(
+                              'Room Number',
                               hintText: AppPlaceholders.roomNumberHint,
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
                             ),
                           ),
                         ),
@@ -585,37 +621,15 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           flex: 3,
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedFloor,
-                            decoration: InputDecoration(
-                              labelText: 'Floor',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'Ground Floor',
-                                child: Text('Ground Floor'),
-                              ),
-                              DropdownMenuItem(
-                                value: '1st Floor',
-                                child: Text('1st Floor'),
-                              ),
-                              DropdownMenuItem(
-                                value: '2nd Floor',
-                                child: Text('2nd Floor'),
-                              ),
-                              DropdownMenuItem(
-                                value: '3rd Floor',
-                                child: Text('3rd Floor'),
-                              ),
-                              DropdownMenuItem(
-                                value: '4th Floor',
-                                child: Text('4th Floor'),
-                              ),
-                            ],
+                            decoration: _sheetFieldDecoration('Floor'),
+                            items: allowedFloors
+                                .map(
+                                  (f) => DropdownMenuItem(
+                                    value: f,
+                                    child: Text(f),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (val) {
                               if (val != null) {
                                 setRoomModalState(() => selectedFloor = val);
@@ -633,45 +647,32 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           flex: 3,
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedSharing,
-                            decoration: InputDecoration(
-                              labelText: 'Sharing Type',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'Single Sharing',
-                                child: Text('Single Sharing'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Double Sharing',
-                                child: Text('Double Sharing'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Triple Sharing',
-                                child: Text('Triple Sharing'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'Four Sharing',
-                                child: Text('Four Sharing'),
-                              ),
-                            ],
+                            decoration: _sheetFieldDecoration('Sharing Type'),
+                            items: allowedSharing
+                                .map(
+                                  (s) => DropdownMenuItem(
+                                    value: s,
+                                    child: Text(s),
+                                  ),
+                                )
+                                .toList(),
                             onChanged: (val) {
                               if (val != null) {
+                                const defaultBeds = {
+                                  'Single Sharing': '1',
+                                  'Double Sharing': '2',
+                                  'Triple Sharing': '3',
+                                  'Four Sharing': '4',
+                                };
                                 setRoomModalState(() {
                                   selectedSharing = val;
-                                  if (val == 'Single Sharing') {
-                                    bedsController.text = '1';
-                                  } else if (val == 'Double Sharing') {
-                                    bedsController.text = '2';
-                                  } else if (val == 'Triple Sharing') {
-                                    bedsController.text = '3';
-                                  } else if (val == 'Four Sharing') {
-                                    bedsController.text = '4';
+                                  bedsController.text =
+                                      defaultBeds[val] ?? bedsController.text;
+                                  final maxBeds =
+                                      (int.tryParse(bedsController.text) ?? 1)
+                                          .clamp(1, 20);
+                                  if (occupiedBeds > maxBeds) {
+                                    occupiedBeds = maxBeds;
                                   }
                                 });
                               }
@@ -684,15 +685,9 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           child: TextField(
                             controller: priceController,
                             keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Rent / mo (₹)',
+                            decoration: _sheetFieldDecoration(
+                              'Rent / mo (₹)',
                               hintText: AppPlaceholders.rentAmountHint,
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
                             ),
                           ),
                         ),
@@ -700,55 +695,55 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                     ),
                     const SizedBox(height: 12),
 
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: bedsController,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Total Beds',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
+                    Builder(
+                      builder: (context) {
+                        final maxBeds =
+                            (int.tryParse(bedsController.text.trim()) ?? 2)
+                                .clamp(1, 20);
+                        final safeOccupied = occupiedBeds.clamp(0, maxBeds);
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: bedsController,
+                                keyboardType: TextInputType.number,
+                                onChanged: (value) {
+                                  final parsed =
+                                      (int.tryParse(value.trim()) ?? 1)
+                                          .clamp(1, 20);
+                                  setRoomModalState(() {
+                                    if (occupiedBeds > parsed) {
+                                      occupiedBeds = parsed;
+                                    }
+                                  });
+                                },
+                                decoration:
+                                    _sheetFieldDecoration('Total Beds'),
                               ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<int>(
-                            initialValue: occupiedBeds,
-                            decoration: InputDecoration(
-                              labelText: 'Occupied Beds',
-                              filled: true,
-                              fillColor: OwnerColors.inputFill,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: DropdownButtonFormField<int>(
+                                initialValue: safeOccupied,
+                                decoration:
+                                    _sheetFieldDecoration('Occupied Beds'),
+                                items: [
+                                  for (int i = 0; i <= maxBeds; i++)
+                                    DropdownMenuItem(
+                                      value: i,
+                                      child: Text('$i Occupied'),
+                                    ),
+                                ],
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setRoomModalState(() => occupiedBeds = val);
+                                  }
+                                },
                               ),
                             ),
-                            items: [
-                              for (
-                                int i = 0;
-                                i <= (int.tryParse(bedsController.text) ?? 4);
-                                i++
-                              )
-                                DropdownMenuItem(
-                                  value: i,
-                                  child: Text('$i Occupied'),
-                                ),
-                            ],
-                            onChanged: (val) {
-                              if (val != null) {
-                                setRoomModalState(() => occupiedBeds = val);
-                              }
-                            },
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 14),
 
@@ -834,22 +829,32 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                             updatedRooms.add(newRoom);
                           }
 
-                          await DatabaseService.instance.updatePropertyRooms(
-                            pg.id,
-                            updatedRooms,
-                          );
-                          if (!context.mounted) return;
-                          Navigator.pop(context);
+                          try {
+                            await DatabaseService.instance.updatePropertyRooms(
+                              pg.id,
+                              updatedRooms,
+                            );
+                            if (!context.mounted) return;
+                            Navigator.pop(context);
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '$roomNo saved successfully!',
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '$roomNo saved successfully!',
+                                ),
+                                backgroundColor: OwnerColors.primary,
+                                behavior: SnackBarBehavior.floating,
                               ),
-                              backgroundColor: OwnerColors.primary,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
+                            );
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Could not save room: $e'),
+                                backgroundColor: OwnerColors.error,
+                              ),
+                            );
+                          }
                         },
                         child: Text(
                           isEditing ? 'Save Changes' : 'Upload & Publish Room',
@@ -868,7 +873,11 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      roomNumberController.dispose();
+      priceController.dispose();
+      bedsController.dispose();
+    });
   }
 
   void _showManageRoomsModal(BuildContext context, PGAccommodation initialPg) {
@@ -1223,6 +1232,12 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
         child: StreamBuilder<List<PGAccommodation>>(
           stream: DatabaseService.instance.streamOwnerProperties(),
           builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return StreamErrorView(
+                error: snapshot.error,
+                title: 'Could not load your properties',
+              );
+            }
             if (snapshot.connectionState == ConnectionState.waiting &&
                 !snapshot.hasData) {
               return const Center(
@@ -1306,41 +1321,97 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
                           Positioned(
                             top: 10,
                             right: 10,
-                            child: CircleAvatar(
-                              backgroundColor: Colors.white,
-                              radius: 18,
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: OwnerColors.error,
-                                  size: 20,
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: Colors.white,
+                                  radius: 18,
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      color: OwnerColors.primary,
+                                      size: 20,
+                                    ),
+                                    onPressed: () =>
+                                        _showAddPropertyDialog(context, pg),
+                                  ),
                                 ),
-                                onPressed: () =>
-                                    _confirmDeleteProperty(context, pg),
-                              ),
+                                const SizedBox(width: 8),
+                                CircleAvatar(
+                                  backgroundColor: Colors.white,
+                                  radius: 18,
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: OwnerColors.error,
+                                      size: 20,
+                                    ),
+                                    onPressed: () =>
+                                        _confirmDeleteProperty(context, pg),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           Positioned(
                             top: 10,
                             left: 10,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: OwnerColors.primary,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                pg.category,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 11,
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: OwnerColors.primary,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    pg.category,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pg.status.toLowerCase() == 'active' ||
+                                            pg.status.toLowerCase() ==
+                                                'approved'
+                                        ? OwnerColors.successBg
+                                        : (pg.status.toLowerCase() == 'inactive'
+                                            ? OwnerColors.errorBg
+                                            : OwnerColors.warningBgAlt),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    pg.status,
+                                    style: TextStyle(
+                                      color:
+                                          pg.status.toLowerCase() == 'active' ||
+                                                  pg.status.toLowerCase() ==
+                                                      'approved'
+                                              ? OwnerColors.success
+                                              : (pg.status.toLowerCase() ==
+                                                      'inactive'
+                                                  ? OwnerColors.error
+                                                  : OwnerColors.warningAlt),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

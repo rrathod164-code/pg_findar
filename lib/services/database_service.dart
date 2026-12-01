@@ -27,103 +27,117 @@ class DatabaseService {
   /// Seeds sample properties, bookings, reviews, and sample users into Firestore
   /// once when the database is initially empty.
   Future<void> seedInitialDataIfEmpty() async {
-    if (!FirebaseService.isInitialized || _seeded) return;
-    _seeded = true;
-    try {
-      final propsSnap = await _propertiesRef.limit(1).get();
-      if (propsSnap.docs.isEmpty) {
-        final batch = _db.batch();
-        for (final pg in HomeScreen.samplePGs) {
-          final docRef = _propertiesRef.doc(pg.id);
-          batch.set(docRef, pg.toMap());
-        }
-        await batch.commit();
-      }
-
-      final bookingsSnap = await _bookingsRef.limit(1).get();
-      if (bookingsSnap.docs.isEmpty) {
-        final batch = _db.batch();
-        for (final booking in BookingScreen.staticBookings) {
-          final docRef = _bookingsRef.doc(booking.id);
-          batch.set(docRef, booking.toMap());
-        }
-        await batch.commit();
-      }
-
-      final reviewsSnap = await _reviewsRef.limit(1).get();
-      if (reviewsSnap.docs.isEmpty) {
-        final batch = _db.batch();
-        for (final review in MyReviewsScreen.sampleReviews) {
-          final docRef = _reviewsRef.doc(review.id);
-          batch.set(docRef, review.toMap());
-        }
-        await batch.commit();
-      }
-
-      final usersSnap = await _usersRef.limit(2).get();
-      if (usersSnap.docs.length < 2) {
-        final demoUsers = [
-          AppUser(
-            uid: 'sample_u1',
-            name: 'Aarav Sharma',
-            email: 'aarav@example.com',
-            phone: '+91 98765 11111',
-            role: 'user',
-            status: 'Active',
-            createdAt: DateTime.now().subtract(const Duration(days: 30)),
-          ),
-          AppUser(
-            uid: 'sample_u2',
-            name: 'Neha Verma',
-            email: 'neha@example.com',
-            phone: '+91 98765 22222',
-            role: 'user',
-            status: 'Active',
-            createdAt: DateTime.now().subtract(const Duration(days: 20)),
-          ),
-          AppUser(
-            uid: 'sample_u3',
-            name: 'Priya Patel',
-            email: 'priya@example.com',
-            phone: '+91 98765 33333',
-            role: 'owner',
-            status: 'Active',
-            businessName: 'Sunshine Residences',
-            createdAt: DateTime.now().subtract(const Duration(days: 15)),
-          ),
-        ];
-        final batch = _db.batch();
-        for (final u in demoUsers) {
-          batch.set(_usersRef.doc(u.uid), u.toMap(), SetOptions(merge: true));
-        }
-        await batch.commit();
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        print('Database seeding skipped or failed: $e');
-      }
+    if (!FirebaseService.isInitialized ||
+        AuthService.instance.currentUser == null ||
+        _seeded) {
+      return;
     }
+    try {
+      await _seedIfEmpty<PGAccommodation>(
+        ref: _propertiesRef,
+        items: HomeScreen.samplePGs,
+        idOf: (pg) => pg.id,
+        toMap: (pg) => pg.toMap(),
+      );
+      await _seedIfEmpty<PGBooking>(
+        ref: _bookingsRef,
+        items: BookingScreen.staticBookings,
+        idOf: (b) => b.id,
+        toMap: (b) => b.toMap(),
+      );
+      await _seedIfEmpty<UserReview>(
+        ref: _reviewsRef,
+        items: MyReviewsScreen.sampleReviews,
+        idOf: (r) => r.id,
+        toMap: (r) => r.toMap(),
+      );
+
+      final demoUsers = [
+        AppUser(
+          uid: 'sample_u1',
+          name: 'Aarav Sharma',
+          email: 'aarav@example.com',
+          phone: '+91 98765 11111',
+          role: 'user',
+          status: 'Active',
+          createdAt: DateTime.now().subtract(const Duration(days: 30)),
+        ),
+        AppUser(
+          uid: 'sample_u2',
+          name: 'Neha Verma',
+          email: 'neha@example.com',
+          phone: '+91 98765 22222',
+          role: 'user',
+          status: 'Active',
+          createdAt: DateTime.now().subtract(const Duration(days: 20)),
+        ),
+        AppUser(
+          uid: 'sample_u3',
+          name: 'Priya Patel',
+          email: 'priya@example.com',
+          phone: '+91 98765 33333',
+          role: 'owner',
+          status: 'Active',
+          businessName: 'Sunshine Residences',
+          createdAt: DateTime.now().subtract(const Duration(days: 15)),
+        ),
+      ];
+      await _seedIfEmpty<AppUser>(
+        ref: _usersRef,
+        items: demoUsers,
+        idOf: (u) => u.uid,
+        toMap: (u) => u.toMap(),
+        checkLimit: 2,
+        merge: true,
+      );
+      _seeded = true;
+    } catch (e) {
+      debugPrint('Database seeding skipped or failed: $e');
+    }
+  }
+
+  Future<void> _seedIfEmpty<T>({
+    required CollectionReference<Map<String, dynamic>> ref,
+    required List<T> items,
+    required String Function(T) idOf,
+    required Map<String, dynamic> Function(T) toMap,
+    int checkLimit = 1,
+    bool merge = false,
+  }) async {
+    final snap = await ref.limit(checkLimit).get();
+    if (snap.docs.length >= checkLimit) return;
+    final batch = _db.batch();
+    for (final item in items) {
+      batch.set(ref.doc(idOf(item)), toMap(item), SetOptions(merge: merge));
+    }
+    await batch.commit();
   }
 
   // ===========================================================================
   // PROPERTIES CRUD
   // ===========================================================================
 
+  Stream<List<PGAccommodation>> _streamProperties([
+    bool Function(PGAccommodation)? filter,
+  ]) {
+    return _propertiesRef.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => PGAccommodation.fromMap(d.data(), d.id))
+          .toList();
+      return filter == null ? list : list.where(filter).toList();
+    });
+  }
+
   /// Live stream of all approved/active PG properties for User Home & Search.
   Stream<List<PGAccommodation>> streamApprovedProperties() {
     if (!FirebaseService.isInitialized) {
       return Stream.value(HomeScreen.samplePGs);
     }
-    return _propertiesRef.snapshots().map((snap) {
-      return snap.docs
-          .map((d) => PGAccommodation.fromMap(d.data(), d.id))
-          .where(
-            (pg) =>
-                pg.status.toLowerCase() == 'active' ||
-                pg.status.toLowerCase() == 'approved',
-          )
-          .toList();
-    });
+    return _streamProperties(
+      (pg) =>
+          pg.status.toLowerCase() == 'active' ||
+          pg.status.toLowerCase() == 'approved',
+    );
   }
 
   /// Live stream of all properties (Active, Pending, Inactive) for Admin Panel.
@@ -131,11 +145,7 @@ class DatabaseService {
     if (!FirebaseService.isInitialized) {
       return Stream.value(HomeScreen.samplePGs);
     }
-    return _propertiesRef.snapshots().map((snap) {
-      return snap.docs
-          .map((d) => PGAccommodation.fromMap(d.data(), d.id))
-          .toList();
-    });
+    return _streamProperties();
   }
 
   /// Live stream of properties owned by the current Owner.
@@ -154,30 +164,35 @@ class DatabaseService {
     final uid = AuthService.instance.currentUid;
     final isDemoOwner = AuthService.instance.isDemoOwnerEmail;
 
-    return _propertiesRef.snapshots().map((snap) {
-      return snap.docs
-          .map((d) => PGAccommodation.fromMap(d.data(), d.id))
-          .where((pg) {
-            if (uid.isNotEmpty && pg.organizerId == uid) return true;
-            if (isDemoOwner &&
-                (pg.organizerId == 'organizer13' ||
-                    pg.organizerId == 'owner13')) {
-              return true;
-            }
-            return false;
-          })
-          .toList();
+    return _streamProperties((pg) {
+      if (uid.isNotEmpty && pg.organizerId == uid) return true;
+      return isDemoOwner &&
+          (pg.organizerId == 'organizer13' || pg.organizerId == 'owner13');
     });
+  }
+
+  Future<void> _saveDocWithId(
+    CollectionReference<Map<String, dynamic>> ref,
+    String existingId,
+    Map<String, dynamic> data,
+  ) async {
+    final docRef = existingId.isNotEmpty ? ref.doc(existingId) : ref.doc();
+    data['id'] = docRef.id;
+    await docRef.set(data);
   }
 
   Future<void> addProperty(PGAccommodation pg) async {
     if (!FirebaseService.isInitialized) return;
-    final docRef =
-        pg.id.isNotEmpty ? _propertiesRef.doc(pg.id) : _propertiesRef.doc();
-    final map = pg.toMap();
-    map['id'] = docRef.id;
-    map['createdAt'] = FieldValue.serverTimestamp();
-    await docRef.set(map);
+    final map = pg.toMap()..['createdAt'] = FieldValue.serverTimestamp();
+    await _saveDocWithId(_propertiesRef, pg.id, map);
+  }
+
+  Future<void> updateProperty(PGAccommodation pg) async {
+    if (!FirebaseService.isInitialized) return;
+    final map = pg.toMap()
+      ..['id'] = pg.id
+      ..['updatedAt'] = FieldValue.serverTimestamp();
+    await _propertiesRef.doc(pg.id).set(map, SetOptions(merge: true));
   }
 
   Future<void> updatePropertyStatus(String pgId, String newStatus) async {
@@ -203,11 +218,23 @@ class DatabaseService {
 
   Future<void> createBooking(PGBooking booking) async {
     if (!FirebaseService.isInitialized) return;
-    final docRef =
-        booking.id.isNotEmpty ? _bookingsRef.doc(booking.id) : _bookingsRef.doc();
-    final map = booking.toMap();
-    map['id'] = docRef.id;
-    await docRef.set(map);
+    await _saveDocWithId(_bookingsRef, booking.id, booking.toMap());
+  }
+
+  bool get _isDemoUserEmail {
+    final email = AuthService.instance.currentEmail.toLowerCase();
+    return email == 'user@gmail.com' || email == 'user@pgfindar.com';
+  }
+
+  Stream<List<PGBooking>> _streamBookings([bool Function(PGBooking)? filter]) {
+    return _bookingsRef.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => PGBooking.fromMap(d.data(), d.id))
+          .where((b) => filter == null || filter(b))
+          .toList()
+        ..sort((a, b) => b.checkInDate.compareTo(a.checkInDate));
+      return list;
+    });
   }
 
   Stream<List<PGBooking>> streamUserBookings() {
@@ -215,23 +242,9 @@ class DatabaseService {
       return Stream.value(BookingScreen.staticBookings);
     }
     final uid = AuthService.instance.currentUid;
-    return _bookingsRef.snapshots().map((snap) {
-      final list = snap.docs
-          .map((d) => PGBooking.fromMap(d.data(), d.id))
-          .where((b) {
-            if (uid.isEmpty) return true;
-            // Show bookings belonging to current user, or demo bookings when demo user logs in
-            if (b.userId == uid) return true;
-            if (b.userId.isEmpty &&
-                AuthService.instance.currentEmail.toLowerCase() ==
-                    'user@gmail.com') {
-              return true;
-            }
-            return false;
-          })
-          .toList();
-      list.sort((a, b) => b.checkInDate.compareTo(a.checkInDate));
-      return list;
+    return _streamBookings((b) {
+      if (uid.isEmpty || b.userId == uid) return true;
+      return b.userId.isEmpty && _isDemoUserEmail;
     });
   }
 
@@ -241,23 +254,12 @@ class DatabaseService {
     }
     final uid = AuthService.instance.currentUid;
     final isDemoOwner = AuthService.instance.isDemoOwnerEmail;
-
-    return _bookingsRef.snapshots().map((snap) {
-      final list = snap.docs
-          .map((d) => PGBooking.fromMap(d.data(), d.id))
-          .where((b) {
-            if (uid.isNotEmpty && b.ownerId == uid) return true;
-            if (isDemoOwner &&
-                (b.ownerId == 'organizer13' ||
-                    b.ownerId == 'owner13' ||
-                    b.ownerId.isEmpty)) {
-              return true;
-            }
-            return false;
-          })
-          .toList();
-      list.sort((a, b) => b.checkInDate.compareTo(a.checkInDate));
-      return list;
+    return _streamBookings((b) {
+      if (uid.isNotEmpty && b.ownerId == uid) return true;
+      return isDemoOwner &&
+          (b.ownerId == 'organizer13' ||
+              b.ownerId == 'owner13' ||
+              b.ownerId.isEmpty);
     });
   }
 
@@ -265,21 +267,89 @@ class DatabaseService {
     if (!FirebaseService.isInitialized) {
       return Stream.value(BookingScreen.staticBookings);
     }
-    return _bookingsRef.snapshots().map((snap) {
-      final list = snap.docs
-          .map((d) => PGBooking.fromMap(d.data(), d.id))
-          .toList();
-      list.sort((a, b) => b.checkInDate.compareTo(a.checkInDate));
-      return list;
-    });
+    return _streamBookings();
   }
 
   Future<void> updateBookingStatus(String bookingId, String status) async {
     if (!FirebaseService.isInitialized) return;
-    await _bookingsRef.doc(bookingId).update({
+    final docRef = _bookingsRef.doc(bookingId);
+    final snap = await docRef.get();
+    final data = snap.data();
+
+    await docRef.update({
       'status': status,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    if (data != null) {
+      final oldStatus = (data['status'] as String? ?? '').toLowerCase();
+      final newStatus = status.toLowerCase();
+      final wasConfirmed = oldStatus == 'confirmed' || oldStatus == 'approved';
+      final isNowConfirmed = newStatus == 'confirmed' || newStatus == 'approved';
+
+      if (!wasConfirmed && isNowConfirmed) {
+        await _adjustConfirmedBookingBeds(data, 1);
+      } else if (wasConfirmed && newStatus == 'cancelled') {
+        await _adjustConfirmedBookingBeds(data, -1);
+      }
+    }
+  }
+
+  Future<void> deleteBooking(String bookingId) async {
+    if (!FirebaseService.isInitialized) return;
+    final docRef = _bookingsRef.doc(bookingId);
+    final snap = await docRef.get();
+    final data = snap.data();
+
+    await docRef.delete();
+
+    if (data != null) {
+      final oldStatus = (data['status'] as String? ?? '').toLowerCase();
+      if (oldStatus == 'confirmed' || oldStatus == 'approved') {
+        await _adjustConfirmedBookingBeds(data, -1);
+      }
+    }
+  }
+
+  Future<void> _adjustConfirmedBookingBeds(
+    Map<String, dynamic> data,
+    int sign,
+  ) {
+    final pgId = (data['pgId'] as String?) ?? '';
+    final roomNumber = (data['roomNumber'] as String?) ?? '';
+    final members = (data['members'] as num?)?.toInt() ?? 1;
+    return _adjustRoomOccupiedBeds(pgId, roomNumber, members * sign);
+  }
+
+  Future<void> _adjustRoomOccupiedBeds(
+    String pgId,
+    String roomNumber,
+    int delta,
+  ) async {
+    if (pgId.isEmpty || roomNumber.isEmpty || delta == 0) return;
+    try {
+      final pgRef = _propertiesRef.doc(pgId);
+      final pgSnap = await pgRef.get();
+      if (!pgSnap.exists || pgSnap.data() == null) return;
+      final pg = PGAccommodation.fromMap(pgSnap.data()!, pgSnap.id);
+      final updatedRooms = pg.roomsList.map((room) {
+        if (room.roomNumber != roomNumber) return room;
+        final nextOccupied = (room.occupiedBeds + delta).clamp(0, room.totalBeds);
+        return PGRoom(
+          id: room.id,
+          roomNumber: room.roomNumber,
+          floor: room.floor,
+          sharingType: room.sharingType,
+          totalBeds: room.totalBeds,
+          occupiedBeds: nextOccupied,
+          price: room.price,
+          amenities: room.amenities,
+        );
+      }).toList();
+      await updatePropertyRooms(pgId, updatedRooms);
+    } catch (_) {
+      // Keep status update intact even if room metadata is absent
+    }
   }
 
   // ===========================================================================
@@ -328,12 +398,7 @@ class DatabaseService {
 
   Future<void> submitReview(UserReview review) async {
     if (!FirebaseService.isInitialized) return;
-    final docRef =
-        review.id.isNotEmpty ? _reviewsRef.doc(review.id) : _reviewsRef.doc();
-    final map = review.toMap();
-    map['id'] = docRef.id;
-    await docRef.set(map);
-
+    await _saveDocWithId(_reviewsRef, review.id, review.toMap());
     await _recalculatePgRating(review.pgId);
   }
 
@@ -347,7 +412,10 @@ class DatabaseService {
     if (!FirebaseService.isInitialized) return;
     try {
       final snap = await _reviewsRef.where('pgId', isEqualTo: pgId).get();
-      if (snap.docs.isEmpty) return;
+      if (snap.docs.isEmpty) {
+        await _propertiesRef.doc(pgId).update({'rating': 4.5});
+        return;
+      }
       double total = 0;
       for (final d in snap.docs) {
         total += (d.data()['rating'] as num?)?.toDouble() ?? 5.0;
@@ -359,41 +427,46 @@ class DatabaseService {
     }
   }
 
+  Stream<List<UserReview>> _streamReviews({
+    String? pgId,
+    bool Function(UserReview)? filter,
+  }) {
+    final query =
+        pgId != null ? _reviewsRef.where('pgId', isEqualTo: pgId) : _reviewsRef;
+    return query.snapshots().map((snap) {
+      final list = snap.docs
+          .map((d) => UserReview.fromMap(d.data(), d.id))
+          .where((r) => filter == null || filter(r))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return list;
+    });
+  }
+
   Stream<List<UserReview>> streamUserReviews() {
     if (!FirebaseService.isInitialized) {
       return Stream.value(MyReviewsScreen.sampleReviews);
     }
     final uid = AuthService.instance.currentUid;
-    return _reviewsRef.snapshots().map((snap) {
-      final list = snap.docs
-          .map((d) => UserReview.fromMap(d.data(), d.id))
-          .where((r) {
-            if (uid.isEmpty) return true;
-            if (r.userId == uid) return true;
-            if (r.userId.isEmpty &&
-                AuthService.instance.currentEmail.toLowerCase() ==
-                    'user@gmail.com') {
-              return true;
-            }
-            return false;
-          })
-          .toList();
-      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return list;
-    });
+    return _streamReviews(
+      filter: (r) => uid.isEmpty || r.userId == uid || (r.userId.isEmpty && _isDemoUserEmail),
+    );
+  }
+
+  Stream<List<UserReview>> streamPgReviews(String pgId) {
+    if (!FirebaseService.isInitialized) {
+      return Stream.value(
+        MyReviewsScreen.sampleReviews.where((r) => r.pgId == pgId).toList(),
+      );
+    }
+    return _streamReviews(pgId: pgId);
   }
 
   Stream<List<UserReview>> streamAllReviews() {
     if (!FirebaseService.isInitialized) {
       return Stream.value(MyReviewsScreen.sampleReviews);
     }
-    return _reviewsRef.snapshots().map((snap) {
-      final list = snap.docs
-          .map((d) => UserReview.fromMap(d.data(), d.id))
-          .toList();
-      list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return list;
-    });
+    return _streamReviews();
   }
 
   // ===========================================================================
@@ -414,5 +487,15 @@ class DatabaseService {
   Future<void> updateUserStatus(String uid, String newStatus) async {
     if (!FirebaseService.isInitialized) return;
     await _usersRef.doc(uid).update({'status': newStatus});
+  }
+
+  Future<void> updateUserRole(String uid, String newRole) async {
+    if (!FirebaseService.isInitialized) return;
+    await _usersRef.doc(uid).update({'role': newRole});
+  }
+
+  Future<void> deleteUser(String uid) async {
+    if (!FirebaseService.isInitialized) return;
+    await _usersRef.doc(uid).delete();
   }
 }

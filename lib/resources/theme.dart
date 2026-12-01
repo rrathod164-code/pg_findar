@@ -13,7 +13,6 @@ class AppColors {
 
   static const Color textDark = Color(0xFF091A2A);
   static const Color textGrey = Color(0xFF758595);
-  static const Color textLight = Color(0xFF9CA3AF);
   static const Color inputHint = Color(0xFFB0BAC5);
 
   static const Color success = Color(0xFF10B981);
@@ -25,7 +24,6 @@ class AppColors {
 
   static const Color border = Color(0xFFE5E7EB);
   static const Color divider = Color(0xFFF3F4F6);
-  static const Color cardShadow = Color(0x0A000000);
 
   static const Color introGradientTop = Color(0xFFF1FBFA);
   static const Color introGradientBottom = Color(0xFFB9F2E9);

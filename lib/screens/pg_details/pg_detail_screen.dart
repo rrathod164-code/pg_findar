@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../resources/theme.dart';
 import '../../services/database_service.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
+import '../../widgets/stream_error_view.dart';
 import '../../widgets/write_review_dialog.dart';
 import '../booking/book_visit_screen.dart';
 import '../user/user_home_screen.dart';
+import '../user/user_my_reviews_screen.dart';
 
 class PgDetailScreen extends StatelessWidget {
   final PGAccommodation? pg;
@@ -33,6 +36,32 @@ class PgDetailScreen extends StatelessWidget {
     final double screenHeight = MediaQuery.of(context).size.height;
     final double imageHeight = (screenHeight * 0.28).clamp(200.0, 230.0);
 
+    Widget buildCircleAction({
+      required IconData icon,
+      required Color color,
+      required VoidCallback onTap,
+    }) {
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.9),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.15),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Icon(icon, color: color, size: 20),
+        ),
+      );
+    }
+
     Widget buildFacilityCard(String title, bool isAvailable) {
       return Expanded(
         child: Container(
@@ -42,9 +71,7 @@ class PgDetailScreen extends StatelessWidget {
             color: isAvailable ? Colors.white : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isAvailable
-                  ? const Color(0xFFE2E8F0)
-                  : const Color(0xFFE2E8F0),
+              color: const Color(0xFFE2E8F0),
               width: 1,
             ),
             boxShadow: isAvailable
@@ -157,28 +184,10 @@ class PgDetailScreen extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        GestureDetector(
+                        buildCircleAction(
+                          icon: Icons.arrow_back,
+                          color: Colors.black,
                           onTap: () => Navigator.pop(context),
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.15),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.black,
-                              size: 20,
-                            ),
-                          ),
                         ),
                         if (pg != null)
                           StreamBuilder<Set<String>>(
@@ -187,33 +196,13 @@ class PgDetailScreen extends StatelessWidget {
                             builder: (context, favSnap) {
                               final isFav =
                                   favSnap.data?.contains(pg!.id) ?? false;
-                              return GestureDetector(
+                              return buildCircleAction(
+                                icon: isFav
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                color: isFav ? Colors.red : Colors.black87,
                                 onTap: () => DatabaseService.instance
                                     .toggleSavedPg(pg!.id),
-                                child: Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.15,
-                                        ),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    isFav
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    color: isFav ? Colors.red : Colors.black87,
-                                    size: 20,
-                                  ),
-                                ),
                               );
                             },
                           ),
@@ -279,46 +268,54 @@ class PgDetailScreen extends StatelessWidget {
                                   ),
 
                                   GestureDetector(
-                                    onTap: () {
-                                      WriteReviewDialog.show(
-                                        context,
-                                        pg: pg,
-                                        pgName: pgName,
-                                        location: pgLocation,
-                                      );
-                                    },
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
+                                    onTap: () => _showPgReviewsBottomSheet(
+                                      context,
+                                      pgId: pg?.id ?? '1',
+                                      pgName: pgName,
+                                      location: pgLocation,
+                                    ),
+                                    child: StreamBuilder<List<UserReview>>(
+                                      stream: DatabaseService.instance
+                                          .streamPgReviews(pg?.id ?? '1'),
+                                      builder: (context, revSnap) {
+                                        final reviews = revSnap.data ?? [];
+                                        final reviewCountLabel = reviews.isEmpty
+                                            ? 'Write Review'
+                                            : '${reviews.length} Review${reviews.length == 1 ? '' : 's'}';
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
                                           children: [
-                                            const Icon(
-                                              Icons.star_rounded,
-                                              color: AppColors.starAmber,
-                                              size: 21,
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(
+                                                  Icons.star_rounded,
+                                                  color: AppColors.starAmber,
+                                                  size: 21,
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  pgRating.toString(),
+                                                  style: const TextStyle(
+                                                    fontSize: 17,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                            const SizedBox(width: 2),
                                             Text(
-                                              pgRating.toString(),
+                                              reviewCountLabel,
                                               style: const TextStyle(
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.primary,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF6B7280),
                                               ),
                                             ),
                                           ],
-                                        ),
-                                        const Text(
-                                          '320 Reviews',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFF6B7280),
-                                          ),
-                                        ),
-                                      ],
+                                        );
+                                      },
                                     ),
                                   ),
                                 ],
@@ -417,22 +414,52 @@ class PgDetailScreen extends StatelessWidget {
                                               vertical: 4,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: AppColors.primaryLight,
+                                              color: (pg == null ||
+                                                      pg!.status.toLowerCase() ==
+                                                          'active' ||
+                                                      pg!.status.toLowerCase() ==
+                                                          'approved')
+                                                  ? AppColors.primaryLight
+                                                  : const Color(0xFFFEF3C7),
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
-                                            child: const Row(
+                                            child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
                                                 Icon(
-                                                  Icons.check,
+                                                  (pg == null ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'active' ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'approved')
+                                                      ? Icons.check
+                                                      : Icons.schedule,
                                                   size: 16,
-                                                  color: AppColors.primary,
+                                                  color: (pg == null ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'active' ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'approved')
+                                                      ? AppColors.primary
+                                                      : const Color(0xFFB45309),
                                                 ),
-                                                SizedBox(width: 4),
+                                                const SizedBox(width: 4),
                                                 Text(
-                                                  'Verified',
-                                                  style: TextStyle(
+                                                  (pg == null ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'active' ||
+                                                          pg!.status
+                                                                  .toLowerCase() ==
+                                                              'approved')
+                                                      ? 'Verified'
+                                                      : pg!.status,
+                                                  style: const TextStyle(
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.bold,
                                                     color: Colors.black,
@@ -511,7 +538,10 @@ class PgDetailScreen extends StatelessWidget {
                                   const SizedBox(height: 4),
                                   Center(
                                     child: Text(
-                                      '$pgName offers comfortable rooms with modern amenities and hygienic surroundings. Located at $pgLocation, perfect for students and working professionals.',
+                                      (pg?.description != null &&
+                                              pg!.description.trim().isNotEmpty)
+                                          ? pg!.description.trim()
+                                          : '$pgName offers comfortable rooms with modern amenities and hygienic surroundings. Located at $pgLocation, perfect for students and working professionals.',
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 12,
@@ -530,18 +560,14 @@ class PgDetailScreen extends StatelessWidget {
                                     child: buildContactButton(
                                       icon: Icons.call_outlined,
                                       label: 'Call',
-                                      onTap: () {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Connecting call to PG owner...',
-                                            ),
-                                            duration: Duration(seconds: 1),
-                                          ),
-                                        );
-                                      },
+                                      onTap: () => _showOwnerContactDialog(
+                                        context,
+                                        channel: 'Call',
+                                        ownerName:
+                                            pg?.ownerName ?? 'PG Owner',
+                                        ownerPhone:
+                                            pg?.ownerPhone ?? '+91 98765 43210',
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 14),
@@ -549,18 +575,14 @@ class PgDetailScreen extends StatelessWidget {
                                     child: buildContactButton(
                                       icon: Icons.chat_bubble_outline_rounded,
                                       label: 'WhatsApp',
-                                      onTap: () {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                              'Opening WhatsApp chat...',
-                                            ),
-                                            duration: Duration(seconds: 1),
-                                          ),
-                                        );
-                                      },
+                                      onTap: () => _showOwnerContactDialog(
+                                        context,
+                                        channel: 'WhatsApp',
+                                        ownerName:
+                                            pg?.ownerName ?? 'PG Owner',
+                                        ownerPhone:
+                                            pg?.ownerPhone ?? '+91 98765 43210',
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -596,6 +618,202 @@ class PgDetailScreen extends StatelessWidget {
                   ],
                 ),
               ),
+    );
+  }
+
+  void _showOwnerContactDialog(
+    BuildContext context, {
+    required String channel,
+    required String ownerName,
+    required String ownerPhone,
+  }) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('$channel PG Owner'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              ownerName,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              ownerPhone,
+              style: const TextStyle(
+                fontSize: 15,
+                color: AppColors.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            icon: const Icon(Icons.copy, size: 16),
+            label: const Text('Copy Number'),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: ownerPhone));
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Copied $ownerPhone for $channel.'),
+                    backgroundColor: AppColors.primary,
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showPgReviewsBottomSheet(
+    BuildContext context, {
+    required String pgId,
+    required String pgName,
+    required String location,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.75,
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Reviews • $pgName',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        WriteReviewDialog.show(
+                          context,
+                          pg: pg,
+                          pgId: pgId,
+                          pgName: pgName,
+                          location: location,
+                        );
+                      },
+                      icon: const Icon(Icons.rate_review_outlined, size: 18),
+                      label: const Text('Write'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: StreamBuilder<List<UserReview>>(
+                    stream: DatabaseService.instance.streamPgReviews(pgId),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return StreamErrorView(
+                          error: snapshot.error,
+                          title: 'Could not load reviews',
+                        );
+                      }
+                      final reviews = snapshot.data ?? [];
+                      if (reviews.isEmpty) {
+                        return const Center(
+                          child: Text(
+                            'No reviews yet. Be the first to review!',
+                            style: TextStyle(color: Color(0xFF6B7280)),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        itemCount: reviews.length,
+                        separatorBuilder: (_, _) => const Divider(height: 16),
+                        itemBuilder: (context, index) {
+                          final r = reviews[index];
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    r.userName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        color: AppColors.starAmber,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        r.rating.toStringAsFixed(1),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                r.comment,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF4B5563),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

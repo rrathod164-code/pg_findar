@@ -6,6 +6,7 @@ import 'package:pg_findar/widgets/dashboard_background.dart';
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
 
+
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
 }

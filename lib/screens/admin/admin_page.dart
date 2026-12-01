@@ -19,17 +19,22 @@ class _AdminPageState extends State<AdminPage> {
   // Active bottom navigation tab index (0: Home, 1: Users, 2: Booking, 3: Pgs, 4: More)
   int _selectedIndex = 0;
 
-  // The 5 individual admin tab pages
-  final List<Widget> _tabs = const [
-    AdminHomeTab(),
-    AdminUsersTab(),
-    AdminBookingTab(),
-    AdminPropertiesTab(),
-    AdminMoreTab(),
-  ];
+  void _navigateToTab(int index) {
+    if (mounted && _selectedIndex != index) {
+      setState(() => _selectedIndex = index);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final List<Widget> tabs = [
+      AdminHomeTab(onNavigateTab: _navigateToTab),
+      const AdminUsersTab(),
+      const AdminBookingTab(),
+      const AdminPropertiesTab(),
+      const AdminMoreTab(),
+    ];
+
     return Scaffold(
       backgroundColor: const Color(0xFFE8FDF5),
       extendBody: true,
@@ -92,7 +97,7 @@ class _AdminPageState extends State<AdminPage> {
           SafeArea(
             child: IndexedStack(
               index: _selectedIndex,
-              children: _tabs,
+              children: tabs,
             ),
           ),
         ],

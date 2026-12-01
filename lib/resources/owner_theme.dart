@@ -16,7 +16,6 @@ class OwnerColors {
   static const Color mintDivider = Color(0xFFD6E6E2);
 
   static const Color background = Color(0xFFFBFDFD);
-  static const Color surface = Colors.white;
   static const Color inputFill = Color(0xFFF6F9F8);
   static const Color cardBg = Color(0xFFF9FBFA);
   static const Color divider = Color(0xFFF3F4F6);
@@ -24,7 +23,6 @@ class OwnerColors {
 
   static const Color textDark = Color(0xFF132230);
   static const Color textHeading = Color(0xFF091A2A);
-  static const Color textNavUnselected = Color(0xFF1E293B);
   static const Color textGrey = Color(0xFF758595);
   static const Color textMuted = Color(0xFF637688);
   static const Color textProfileMuted = Color(0xFF6B8780);

@@ -6,6 +6,7 @@ import '../../widgets/app_image.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
 import '../../widgets/dashboard_background.dart';
 import '../../widgets/filter_bottom_sheet.dart';
+import '../../widgets/stream_error_view.dart';
 import 'pg_detail_screen.dart';
 
 enum PGListType { popular, nearby, category, all }
@@ -97,60 +98,68 @@ class _PGListPageState extends State<PGListPage> {
 
   @override
   Widget build(BuildContext context) {
-    Widget buildGridPGCard(PGAccommodation pg) {
-      return Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF091A2A).withValues(alpha: 0.08),
-              blurRadius: 16,
-              offset: const Offset(0, 5),
-            ),
-            BoxShadow(
-              color: const Color(0xFF091A2A).withValues(alpha: 0.03),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                  ),
-                  child: AppImage(
-                    imageUrl: pg.imageUrl,
-                    height: 96,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                Positioned(
-                  top: 6,
-                  right: 6,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      shape: BoxShape.circle,
+    Widget buildGridPGCard(PGAccommodation pg, Set<String> favIds) {
+      final isFav = favIds.contains(pg.id);
+      return GestureDetector(
+        onTap: () => PgDetailScreen.open(context, pg: pg),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF091A2A).withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+              BoxShadow(
+                color: const Color(0xFF091A2A).withValues(alpha: 0.03),
+                blurRadius: 4,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(18),
+                      topRight: Radius.circular(18),
                     ),
-                    child: const Icon(
-                      Icons.favorite_border_rounded,
-                      color: Color(0xFF758595),
-                      size: 16,
+                    child: AppImage(
+                      imageUrl: pg.imageUrl,
+                      height: 96,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                ),
-              ],
-            ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: () => DatabaseService.instance.toggleSavedPg(pg.id),
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isFav
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: isFav ? Colors.red : const Color(0xFF758595),
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
@@ -320,10 +329,11 @@ class _PGListPageState extends State<PGListPage> {
             ),
           ],
         ),
+      ),
       );
     }
 
-    Widget buildGridFromList(List<PGAccommodation> list) {
+    Widget buildGridFromList(List<PGAccommodation> list, Set<String> favIds) {
       return GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -335,7 +345,7 @@ class _PGListPageState extends State<PGListPage> {
         ),
         itemCount: list.length,
         itemBuilder: (context, index) {
-          return buildGridPGCard(list[index]);
+          return buildGridPGCard(list[index], favIds);
         },
       );
     }
@@ -579,14 +589,21 @@ class _PGListPageState extends State<PGListPage> {
               ],
 
               Expanded(
-                child: StreamBuilder<List<PGAccommodation>>(
-                  stream: DatabaseService.instance.streamApprovedProperties(),
-                  initialData: HomeScreen.samplePGs,
-                  builder: (context, snapshot) {
-                    final pgs = (snapshot.data != null &&
-                            snapshot.data!.isNotEmpty)
-                        ? snapshot.data!
-                        : HomeScreen.samplePGs;
+                child: StreamBuilder<Set<String>>(
+                  stream: DatabaseService.instance.streamSavedPgIds(),
+                  initialData: const {},
+                  builder: (context, favSnap) {
+                    final favIds = favSnap.data ?? const {};
+                    return StreamBuilder<List<PGAccommodation>>(
+                      stream: DatabaseService.instance.streamApprovedProperties(),
+                      builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return StreamErrorView(
+                        error: snapshot.error,
+                        title: 'Could not load PGs',
+                      );
+                    }
+                    final pgs = snapshot.data ?? const <PGAccommodation>[];
                     var list = _currentCity == 'All Cities'
                         ? List<PGAccommodation>.from(pgs)
                         : pgs
@@ -772,7 +789,7 @@ class _PGListPageState extends State<PGListPage> {
                                 ],
                               ),
                             ),
-                            buildGridFromList(exactMatches),
+                            buildGridFromList(exactMatches, favIds),
                             const SizedBox(height: 16),
                           ],
                           if (referencePgs.isNotEmpty) ...[
@@ -824,7 +841,7 @@ class _PGListPageState extends State<PGListPage> {
                                 ),
                               ),
                             ),
-                            buildGridFromList(referencePgs),
+                            buildGridFromList(referencePgs, favIds),
                           ],
                         ],
                       );
@@ -886,9 +903,11 @@ class _PGListPageState extends State<PGListPage> {
                           ),
                       itemCount: list.length,
                       itemBuilder: (context, index) {
-                        return buildGridPGCard(list[index]);
+                        return buildGridPGCard(list[index], favIds);
                       },
                     );
+                  },
+                );
                   },
                 ),
               ),

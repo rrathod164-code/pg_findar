@@ -4,6 +4,8 @@ import 'package:pg_findar/resources/theme.dart';
 import '../../services/database_service.dart';
 import '../../widgets/user_bottom_nav_bar.dart';
 import '../../widgets/dashboard_background.dart';
+import '../../widgets/stream_error_view.dart';
+import '../../widgets/write_review_dialog.dart';
 
 class UserReview {
   final String id;
@@ -125,6 +127,46 @@ class MyReviewsScreen extends StatefulWidget {
 }
 
 class _MyReviewsScreenState extends State<MyReviewsScreen> {
+  Future<void> _confirmDeleteReview(UserReview review) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Review?'),
+        content: Text('Delete your review for ${review.pgName}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await DatabaseService.instance.deleteReview(review.id, review.pgId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Review deleted.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete review: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     Widget buildReviewCard(UserReview review) {
@@ -151,25 +193,51 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Column(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  review.pgName,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF091A2A),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        review.pgName,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF091A2A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        review.formattedDate,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF8C9BA8),
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  review.formattedDate,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF8C9BA8),
-                    fontWeight: FontWeight.w400,
+                IconButton(
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    size: 20,
+                    color: AppColors.primary,
                   ),
+                  onPressed: () => WriteReviewDialog.show(
+                    context,
+                    existingReview: review,
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    size: 20,
+                    color: Colors.redAccent,
+                  ),
+                  onPressed: () => _confirmDeleteReview(review),
                 ),
               ],
             ),
@@ -287,6 +355,12 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
                 child: StreamBuilder<List<UserReview>>(
                   stream: DatabaseService.instance.streamUserReviews(),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return StreamErrorView(
+                        error: snapshot.error,
+                        title: 'Could not load reviews',
+                      );
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting &&
                         !snapshot.hasData) {
                       return const Center(

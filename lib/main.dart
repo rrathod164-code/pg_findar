@@ -26,8 +26,6 @@ void main() async {
   );
 
   await FirebaseService.initialize();
-  // Ensure sample data exists in Firestore on first run
-  DatabaseService.instance.seedInitialDataIfEmpty();
 
   runApp(const PGFinderApp());
 }
@@ -69,9 +67,16 @@ class AuthGate extends StatelessWidget {
         }
 
         final appUser = snapshot.data;
-        if (appUser == null || appUser.isBlocked) {
+        if (appUser == null) {
           return const IntroScreen();
         }
+        if (appUser.isBlocked) {
+          AuthService.instance.signOut();
+          return const IntroScreen();
+        }
+
+        // Seed sample data once an authenticated user enters the app
+        DatabaseService.instance.seedInitialDataIfEmpty();
 
         if (appUser.isAdmin) {
           return const AdminPage();

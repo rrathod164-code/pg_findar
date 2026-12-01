@@ -5,6 +5,7 @@ import '../../services/database_service.dart';
 import 'user_home_screen.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/dashboard_background.dart';
+import '../../widgets/stream_error_view.dart';
 import '../booking/book_visit_screen.dart';
 import '../pg_details/pg_detail_screen.dart';
 import '../../widgets/write_review_dialog.dart';
@@ -27,6 +28,7 @@ class PGBooking {
   final String duration;
   final int members;
   final String paymentMode;
+  final String visitTime;
 
   PGBooking({
     required this.id,
@@ -46,6 +48,7 @@ class PGBooking {
     this.duration = '6 Months',
     this.members = 1,
     this.paymentMode = 'Cash on Delivery',
+    this.visitTime = 'Anytime',
   });
 
   Map<String, dynamic> toMap() {
@@ -69,6 +72,7 @@ class PGBooking {
       'duration': duration,
       'members': members,
       'paymentMode': paymentMode,
+      'visitTime': visitTime,
       'createdAt': FieldValue.serverTimestamp(),
     };
   }
@@ -109,6 +113,7 @@ class PGBooking {
       duration: (map['duration'] as String?) ?? '6 Months',
       members: (map['members'] as num?)?.toInt() ?? 1,
       paymentMode: (map['paymentMode'] as String?) ?? 'Cash on Delivery',
+      visitTime: (map['visitTime'] as String?) ?? 'Anytime',
     );
   }
 
@@ -210,11 +215,11 @@ class BookingScreen extends StatefulWidget {
     PGBooking(
       id: 'b3',
       pg: PGAccommodation(
-        id: '3',
-        name: 'Royal Living PG',
-        location: 'University Road, Rajkot',
+        id: '4',
+        name: 'Royal PG',
+        location: 'Rajkot , Gujarat',
         city: 'Rajkot',
-        price: 6000,
+        price: 6500,
         rating: 4.7,
         category: 'Boys PG',
         gender: 'Boys',
@@ -634,32 +639,28 @@ class _BookingScreenState extends State<BookingScreen> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Container(
+                  child: SizedBox(
                     height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.schedule,
-                          size: 14,
-                          color: Color(0xFFB45309),
+                    child: OutlinedButton(
+                      onPressed: () => _confirmCancelBooking(context, booking),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(
+                          color: AppColors.error,
+                          width: 1.2,
                         ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Awaiting Approval',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFB45309),
-                          ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ],
+                        padding: EdgeInsets.zero,
+                      ),
+                      child: const Text(
+                        'Cancel Request',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -761,6 +762,58 @@ class _BookingScreenState extends State<BookingScreen> {
     );
   }
 
+  Future<void> _confirmCancelBooking(
+    BuildContext context,
+    PGBooking booking,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel Booking?'),
+        content: Text(
+          'Cancel your pending request for ${booking.pg.name}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cancel Booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await DatabaseService.instance.updateBookingStatus(
+        booking.id,
+        'Cancelled',
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Booking request cancelled.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to cancel booking: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool canPop = Navigator.canPop(context);
@@ -840,6 +893,12 @@ class _BookingScreenState extends State<BookingScreen> {
                 child: StreamBuilder<List<PGBooking>>(
                   stream: DatabaseService.instance.streamUserBookings(),
                   builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return StreamErrorView(
+                        error: snapshot.error,
+                        title: 'Could not load bookings',
+                      );
+                    }
                     if (snapshot.connectionState == ConnectionState.waiting &&
                         !snapshot.hasData) {
                       return const Center(
