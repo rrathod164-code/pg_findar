@@ -601,9 +601,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       final popularList = displayList
                           .where((pg) => pg.isPopular || pg.rating >= 4.5)
                           .toList();
-                      final nearbyList = displayList
+                      final rawNearby = displayList
                           .where((pg) => pg.isNearby || !pg.isPopular)
                           .toList();
+                      final nearbyList =
+                          rawNearby.isNotEmpty ? rawNearby : displayList;
 
                       return SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),

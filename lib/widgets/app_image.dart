@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pg_findar/resources/theme.dart';
 
@@ -32,10 +33,35 @@ class AppImage extends StatelessWidget {
       ),
     );
 
-    String cleanUrl = imageUrl.trim();
+    final cleanUrl = imageUrl.trim();
 
     if (cleanUrl.isEmpty) {
       return defaultError(context);
+    }
+
+    if (cleanUrl.startsWith('data:image/')) {
+      try {
+        final commaIdx = cleanUrl.indexOf(',');
+        if (commaIdx != -1) {
+          final bytes = base64Decode(cleanUrl.substring(commaIdx + 1));
+          return Image.memory(
+            bytes,
+            width: width,
+            height: height,
+            fit: fit,
+            errorBuilder: (context, error, stackTrace) {
+              return errorBuilder != null
+                  ? errorBuilder!(context)
+                  : defaultError(context);
+            },
+          );
+        }
+      } catch (e) {
+        debugPrint('AppImage base64 decode failed: $e');
+        return errorBuilder != null
+            ? errorBuilder!(context)
+            : defaultError(context);
+      }
     }
 
     final bool isNetwork =
@@ -54,19 +80,19 @@ class AppImage extends StatelessWidget {
               : defaultError(context);
         },
       );
-    } else {
-      return Image.asset(
-        cleanUrl,
-        width: width,
-        height: height,
-        fit: fit,
-        errorBuilder: (context, error, stackTrace) {
-          debugPrint('AppImage asset load failed for "$cleanUrl": $error');
-          return errorBuilder != null
-              ? errorBuilder!(context)
-              : defaultError(context);
-        },
-      );
     }
+
+    return Image.asset(
+      cleanUrl,
+      width: width,
+      height: height,
+      fit: fit,
+      errorBuilder: (context, error, stackTrace) {
+        debugPrint('AppImage asset load failed for "$cleanUrl": $error');
+        return errorBuilder != null
+            ? errorBuilder!(context)
+            : defaultError(context);
+      },
+    );
   }
 }

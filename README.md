@@ -34,13 +34,13 @@ Finding a safe, verified, and affordable PG accommodation in a new city is chall
 
 The app enforces strong password validation (**minimum 8 characters, at least 1 uppercase letter, 1 number, and 1 special character**).
 
-Built-in demo accounts auto-provision in Firebase Auth & Cloud Firestore on first login if they do not exist yet:
+Use these verified accounts for each role (or use the shortcut username):
 
-| Role | Login ID / Username | Mapped Email | Password |
+| Role | Email ID | Shortcut Username | Password |
 | :--- | :--- | :--- | :--- |
-| **Admin** | `admin` or `admin13` | `admin@pgfindar.com` | `Admin@123` *(or password set on first login)* |
-| **Owner** | `owner`, `owner13`, or `organizer13` | `owner@pgfindar.com` | `Owner@123` *(or password set on first login)* |
-| **User (Tenant)** | `user` | `user@gmail.com` or `user@pgfindar.com` | `User@1234` *(or register via Sign Up)* |
+| **Admin** | `pgadmin@pgfindar.com` | `admin` or `admin13` | `Admin@123` |
+| **Owner** | `pgowner@pgfindar.com` | `owner` or `owner13` | `Owner@123` |
+| **User (Tenant)** | `user@pgfindar.com` | `user` | `User@1234` |
 
 > **Note:** You can also register brand-new **Student / Tenant** or **PG Owner** accounts directly from the **Sign Up** screen using the role selector.
 

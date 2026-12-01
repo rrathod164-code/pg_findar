@@ -17,7 +17,9 @@ class AuthService {
 
   bool get isDemoOwnerEmail {
     final e = currentEmail.toLowerCase();
-    return e == 'owner@pgfindar.com' || e == 'organizer@pgfindar.com';
+    return e == 'owner@pgfindar.com' ||
+        e == 'pgowner@pgfindar.com' ||
+        e == 'organizer@pgfindar.com';
   }
 
   AppUser _mapUserDoc(User user, DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -54,8 +56,12 @@ class AuthService {
 
   String _inferRoleFromEmail(String email) {
     final lower = email.toLowerCase().trim();
-    if (lower == 'admin@pgfindar.com') return 'admin';
-    if (lower == 'owner@pgfindar.com' || lower == 'organizer@pgfindar.com') {
+    if (lower == 'admin@pgfindar.com' || lower == 'pgadmin@pgfindar.com') {
+      return 'admin';
+    }
+    if (lower == 'owner@pgfindar.com' ||
+        lower == 'pgowner@pgfindar.com' ||
+        lower == 'organizer@pgfindar.com') {
       return 'owner';
     }
     return 'user';
@@ -64,10 +70,13 @@ class AuthService {
   String _normalizeLoginEmail(String input) {
     final lower = input.toLowerCase().trim();
     if (lower == 'admin' || lower == 'admin13') {
-      return 'admin@pgfindar.com';
+      return 'pgadmin@pgfindar.com';
     }
     if (lower == 'owner' || lower == 'owner13' || lower == 'organizer13') {
-      return 'owner@pgfindar.com';
+      return 'pgowner@pgfindar.com';
+    }
+    if (lower == 'user') {
+      return 'user@pgfindar.com';
     }
     if (!lower.contains('@')) {
       return '$lower@pgfindar.com';
@@ -78,7 +87,9 @@ class AuthService {
   bool _isDemoAccount(String email) {
     final lower = email.toLowerCase().trim();
     return lower == 'admin@pgfindar.com' ||
+        lower == 'pgadmin@pgfindar.com' ||
         lower == 'owner@pgfindar.com' ||
+        lower == 'pgowner@pgfindar.com' ||
         lower == 'organizer@pgfindar.com' ||
         lower == 'user@gmail.com' ||
         lower == 'user@pgfindar.com';

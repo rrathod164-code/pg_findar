@@ -363,8 +363,6 @@ class AdminHomeTab extends StatelessWidget {
   Widget _buildTodaysBookingSection(PGBooking? latestBooking) {
     final pgName = latestBooking?.pg.name ?? 'No Recent Bookings';
     final pgLocation = latestBooking?.pg.location ?? 'Waiting for new bookings';
-    final pgImage =
-        latestBooking?.pg.imageUrl ?? 'assets/images/GreenVally.png';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -396,12 +394,23 @@ class AdminHomeTab extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: AppImage(
-                  imageUrl: pgImage,
-                  width: 95,
-                  height: 85,
-                  fit: BoxFit.cover,
-                ),
+                child: latestBooking != null
+                    ? AppImage(
+                        imageUrl: latestBooking.pg.imageUrl,
+                        width: 95,
+                        height: 85,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        width: 95,
+                        height: 85,
+                        color: const Color(0xFFE8FDF5),
+                        child: const Icon(
+                          Icons.calendar_today_rounded,
+                          color: Color(0xFF13B99D),
+                          size: 32,
+                        ),
+                      ),
               ),
               const SizedBox(width: 16),
               Expanded(
